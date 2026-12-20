@@ -1,6 +1,8 @@
 # deep-learning
 
-Neural networks from scratch in C++23, built up step by step from a single neuron to U-Net.
+Neural networks from scratch in C++23, built up step by step: from a single neuron through MLPs and
+CNNs to U-Net, with branches into sequence models, transformers, generative models and
+reinforcement learning.
 Toolchain: Ubuntu 26.04 · GCC 15 · CMake 4 + Ninja · Conan 2 · GoogleTest, all inside a Docker dev container.
 
 ## Getting started
@@ -146,12 +148,182 @@ End-to-end CLI tests are defined in `apps/deep-learning/CMakeLists.txt`.
 
 ## Roadmap
 
-1. ✅ Single neuron, 1 → 1, hand-derived gradients
-2. Multiple inputs and outputs: one dense layer on `Tensor`, linear and logistic regression
-3. MLP: `Layer` interface, `Sequential`, activations, mini-batches (XOR, MNIST)
-4. Autograd: tape-based reverse mode (needed for graphs with skip connections)
-5. CNN: Conv2d (im2col), pooling, batch norm
-6. U-Net: encoder/decoder, upsampling, concatenating skip connections, Dice loss
+The goal is to cover deep learning broadly: a **core track** from a single neuron to U-Net,
+then four **branches** (sequences, language, generative models, reinforcement learning). Each
+stage comes with classic textbook problems that show what it can do, and often what it cannot.
+
+```mermaid
+flowchart TD
+    s1["1 ✅ Single neuron"] --> s2["2 Dense layer"]
+    s2 --> s3["3 Logistic regression"]
+    s3 --> s4["4 Multi-layer perceptron"]
+    s4 --> s5["5 Training toolkit"]
+    s5 --> s6["6 Autograd"]
+    s6 --> s7["7 Convolutional networks"]
+    s7 --> s8["8 Autoencoders"]
+    s8 --> s9["9 U-Net"]
+
+    s6 --> a["A Sequences<br/>RNN, LSTM"]
+    a --> b["B Language<br/>embeddings, attention, transformers"]
+    s9 --> c["C Generative models<br/>VAE, GAN, diffusion"]
+    s5 --> d["D Reinforcement learning<br/>Q-learning, DQN, policy gradients"]
+```
+
+### Core track
+
+**1. ✅ Single neuron**\
+*Technology:* one neuron `y = w·x + b`, gradients derived by hand, gradient descent.
+- **Fit a line:** given a number x, predict y. The data are points on a line, with or
+  without noise, and the neuron must recover its slope and intercept.
+- **Celsius → Fahrenheit:** from pairs of temperatures, learn the conversion `F = 1.8·C + 32`
+  without being told the formula.
+- **Learn a single value:** with a constant target, the neuron learns that value (or the mean of
+  noisy targets).
+- **What can go wrong:** a learning rate that's too large diverges, and inputs far from zero
+  train slowly.
+
+**2. Dense layer**\
+*Technology:* `y = W·x + b` with a weight matrix on `Tensor`, many inputs and outputs (linear
+regression).
+- **Fit a plane:** from two inputs (x₁, x₂), predict a height y = w₁x₁ + w₂x₂ + b. The same idea
+  as a line, one dimension up.
+- **Several outputs at once:** learn a linear map from 3 inputs to 2 outputs, e.g. converting
+  colors between color spaces.
+- **Fit a curve with polynomials:** feed x, x², x³, … as inputs to fit a curve like `sin(2πx)`
+  from a few noisy points. With too high a degree the curve passes through every training point
+  but wiggles wildly in between (**overfitting**). That's what train/validation splits and L2
+  regularization are for.
+- **Predict house prices:** from features of a district (median income, rooms per house, age,
+  location), predict the median house price (California housing dataset, 20,640 districts).
+  Features have very different scales, which shows why inputs must be normalized.
+
+**3. Logistic regression**\
+*Technology:* sigmoid activation (output between 0 and 1 = probability), binary cross-entropy
+loss, classification instead of regression.
+- **Logical operations:** learn AND, OR, NAND and NOT from their truth tables: two 0/1 inputs
+  → one 0/1 output. They're linearly separable, so one neuron learns them exactly.
+- **Separate two groups of points:** given 2D points from two clusters, predict which cluster a
+  new point belongs to. The neuron learns a straight boundary line.
+- **Recognize a flower:** from four measurements of a petal and sepal, tell whether an iris is
+  *setosa* or not (Iris dataset, 150 flowers).
+- **Predict admission:** from two exam scores, predict the probability that a student gets
+  admitted.
+- **Where it fails, XOR:** output 1 when exactly one input is 1. No straight line separates these
+  cases, so one neuron can't learn it. That motivates hidden layers.
+
+**4. Multi-layer perceptron (MLP)**\
+*Technology:* a `Layer` interface, `Sequential`, ReLU/tanh activations as separate layers,
+softmax + cross-entropy for several classes, mini-batches.
+- **XOR:** the problem logistic regression couldn't solve, now solved with one hidden layer of
+  two neurons.
+- **Learn any curve:** approximate `sin(x)` or a polynomial from samples, without hand-made
+  x² / x³ features. The network invents its own features.
+- **Classify tangled 2D shapes:** two interleaving half-moons, a ring around a disc, two
+  intertwined spirals. Plotting the learned boundaries shows how depth and width change what a
+  network can separate (as in TensorFlow Playground).
+- **Identify the iris species:** from the four flower measurements, choose one of three species
+  (multi-class classification).
+- **Predict the next value of a series:** from the last N values, predict the next one. First a
+  noisy sine wave, then real seasonal data such as monthly airline passengers or daily
+  temperatures.
+
+**5. Training toolkit**\
+*Technology:* optimizers (momentum, RMSProp, Adam), learning-rate schedules, weight
+initialization (Xavier/He), batch normalization, dropout, weight decay, early stopping, dataset
+loaders.
+- **Handwritten digit recognition (MNIST):** given a 28×28-pixel grayscale image of a
+  handwritten digit, say which digit 0–9 it is. 70,000 images (60,000 for training, 10,000 for
+  testing). This is the "hello world" of deep learning; an MLP reaches about 98% accuracy.
+- **Recognize clothing (Fashion-MNIST):** the same format, but the images show 10 kinds of
+  clothing (shirt, sneaker, bag, …). A harder drop-in replacement for MNIST.
+- **Compare training techniques:** train the same network with plain gradient descent vs. Adam,
+  with and without dropout, and compare how fast and how well each learns.
+
+**6. Autograd**\
+*Technology:* reverse-mode automatic differentiation over a computation graph. Layers only
+define their forward pass; gradients are computed automatically.
+- **No new problem; a new capability.** Networks whose data flow isn't a simple chain (skip
+  connections, recurrent loops, attention) can't be trained with a hand-written chain of
+  `backward()` calls. Autograd computes their gradients automatically, and it must reproduce the
+  stage 1–5 results exactly.
+
+**7. Convolutional networks (CNN)**\
+*Technology:* `Conv2d` (im2col + `matmul`), pooling, and a faster `matmul` backend (OpenMP or
+BLAS).
+- **Handwritten digit recognition with a CNN (LeNet-5):** MNIST again, now with convolutions.
+  About 99% accuracy with fewer weights than the MLP, because the same small filters (edges,
+  strokes) are reused across the whole image.
+- **Recognize objects in photos (CIFAR-10):** given a 32×32 color photo, decide which of 10
+  classes it shows: airplane, car, bird, cat, deer, dog, frog, horse, ship, truck. Much harder
+  than digits.
+- **Find patterns in signals:** 1D convolutions on time series, e.g. detecting a shape in a
+  signal or predicting the next values.
+
+**8. Autoencoders**\
+*Technology:* encoder–decoder networks, upsampling and transposed convolutions, a narrow
+bottleneck.
+- **Compress and reconstruct images:** squeeze each MNIST digit into a handful of numbers and
+  rebuild the image from them. The network learns what matters about a digit.
+- **Remove noise:** given a digit image covered in random noise, output the clean image
+  (denoising autoencoder).
+
+**9. U-Net**\
+*Technology:* encoder–decoder with concatenating skip connections, per-pixel classification,
+Dice loss.
+- **Image segmentation of synthetic shapes:** given an image of random circles, squares and
+  triangles, output a mask that labels every pixel with the shape it belongs to. Generated data,
+  so the right answer is always known.
+- **Find cell boundaries in microscope images:** the original 2015 U-Net task (ISBI challenge):
+  mark every pixel that is a cell membrane.
+- **Separate objects from background:** cut out the pet in a photo (Oxford-IIIT Pets) or the car
+  (Carvana).
+
+### Branches
+
+**A. Sequences** (after 6)\
+*Technology:* recurrent networks (RNN, LSTM, GRU), backpropagation through time, gradient
+clipping.
+- **Forecast a time series:** predict the next values of the sine wave and of the airline
+  passenger series with a network that carries memory from step to step, and compare with the
+  stage 4 sliding-window MLP.
+- **Generate text character by character:** train on Shakespeare's plays (tiny Shakespeare,
+  about 1 MB of text) to predict the next character, then let it write new "Shakespeare".
+
+**B. Language** (after A)\
+*Technology:* word embeddings, attention, transformers.
+- **Learn word meanings from text (word2vec):** represent each word as a vector so that similar
+  words end up close together, and analogies like "king − man + woman ≈ queen" emerge.
+- **Decide whether a review is positive or negative:** sentiment classification of 50,000 IMDB
+  movie reviews.
+- **A small GPT:** a character-level transformer trained on tiny Shakespeare. The same task as
+  in branch A, solved with attention instead of recurrence, the architecture behind today's
+  language models.
+
+**C. Generative models** (after 9)\
+*Technology:* variational autoencoders, generative adversarial networks, diffusion models.
+- **Generate new handwritten digits (VAE):** learn a smooth "space of digits" and sample new
+  digits from it, or morph a 3 into an 8.
+- **Generate digits with two competing networks (GAN):** a generator draws fake digits, a
+  discriminator tries to tell them from real ones, and both improve together.
+- **Generate images by removing noise step by step (diffusion):** start from pure noise and
+  denoise it into a digit or a piece of clothing. The U-Net from stage 9 is the denoiser, as in
+  image generators like Stable Diffusion.
+
+**D. Reinforcement learning** (after 5)\
+*Technology:* learning from rewards instead of labeled examples: Q-learning, deep Q-networks,
+policy gradients.
+- **Choose the best slot machine (multi-armed bandit):** find the machine with the highest payout
+  while balancing trying new ones (exploration) and using the best known (exploitation).
+- **Find the way through a maze (grid world):** an agent learns which move to make in every cell
+  to reach the goal. Tabular Q-learning, no neural network yet.
+- **Balance a pole on a cart (CartPole):** push a cart left or right to keep a pole upright for
+  as long as possible. A neural network (DQN) replaces the table; the physics is simulated in C++.
+- **Learn the policy directly:** solve CartPole again with policy gradients (REINFORCE, then
+  actor-critic). Playing Atari games from screen pixels is a stretch goal.
+
+**A note on stock prices:** they're a popular time-series example but a poor one for learning.
+Markets are close to a random walk, so "tomorrow ≈ today" is hard to beat, and you can't tell
+whether your code is right. Use data with real patterns (sine waves, seasonal series) instead.
 
 **Rule for every new layer:** add a gradient check test (analytic `backward()` vs.
 `dl::testing::numerical_gradient`) and an overfit test on a tiny dataset.
