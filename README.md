@@ -71,6 +71,71 @@ Each library is a CMake target `dl::<name>`, created with `dl_add_library()` in
 `cmake/DlHelpers.cmake`. First-party code links `dl::project_options` (warnings, `-Werror` in
 the presets, sanitizers).
 
+### Dependency graph
+
+Arrows point from a component to what it depends on. Edges already implied by another path are
+left out (e.g. `models → core` goes through `data`). Dashed boxes are third-party packages, and
+dotted arrows are private dependencies that don't appear in public headers.
+
+```mermaid
+flowchart TD
+    app["deep-learning<br/>(executable, alias dl)"]
+
+    subgraph libs["libs/ (CMake targets dl::*)"]
+        models["models"]
+        optimizer["optimizer"]
+        loss_function["loss-function"]
+        neural_network["neural-network"]
+        data["data"]
+        serialization["serialization"]
+        onnx["onnx"]
+        tensor["tensor"]
+        core["core"]
+    end
+
+    subgraph third_party["third-party (Conan)"]
+        cli11["CLI11"]
+        nlohmann_json["nlohmann_json"]
+        onnx_package["ONNX<br/>(+ protobuf, abseil)"]
+    end
+
+    app --> models
+    app --> cli11
+    models --> optimizer
+    models --> loss_function
+    models --> data
+    models --> serialization
+    models --> onnx
+    optimizer --> neural_network
+    neural_network --> tensor
+    serialization --> tensor
+    onnx --> tensor
+    tensor --> core
+    data --> core
+    loss_function --> core
+    serialization -. private .-> nlohmann_json
+    onnx -. private .-> onnx_package
+
+    classDef external stroke-dasharray: 5 5
+    class cli11,nlohmann_json,onnx_package external
+```
+
+Test executables (`dl_<library>_tests`, built from each library's `src/*.test.cpp`) add these
+test-only dependencies:
+
+```mermaid
+flowchart LR
+    every_test["every dl_*_tests"] --> testing["testing<br/>(gradient checker)"]
+    every_test --> googletest["GoogleTest"]
+    neural_network_tests["dl_neural-network_tests"] --> loss_function["loss-function"]
+    serialization_tests["dl_serialization_tests"] --> nlohmann_json["nlohmann_json"]
+    onnx_tests["dl_onnx_tests"] --> onnx_package["ONNX"]
+    models_tests["dl_models_tests"] --> onnx_runtime["ONNX Runtime<br/>(prebuilt, in the dev image)"]
+
+    classDef external stroke-dasharray: 5 5
+    class googletest,nlohmann_json,onnx_package,onnx_runtime external
+```
+
 **Tests live next to the code they test:** `libs/tensor/src/tensor.cpp` is tested by
 `libs/tensor/src/tensor.test.cpp`. Every `src/**/*.test.cpp` of a library is picked up
 automatically into `dl_<lib>_tests`. Extra test-only dependencies go in `TEST_DEPS`.
