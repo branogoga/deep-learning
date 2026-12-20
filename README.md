@@ -146,6 +146,102 @@ End-to-end CLI tests are defined in `apps/deep-learning/CMakeLists.txt`.
 - Use numerically stable formulas: log-sum-exp for softmax, a fused softmax + cross-entropy, and
   a stable sigmoid.
 
+## Theory: how a neuron learns (backpropagation)
+
+The stage 1 neuron computes $y = w x + b$. Its output feeds a loss $L$: one number saying how
+wrong the prediction is. Here that's the mean squared error against a target $t$. Training moves
+every parameter against the slope of the loss, so we need $\frac{\partial L}{\partial w}$ and
+$\frac{\partial L}{\partial b}$.
+
+```mermaid
+flowchart LR
+    w --> neuron["y = w·x + b"]
+    b --> neuron
+    x --> neuron
+    neuron --> loss["L(y)"]
+```
+
+### Step 1: local derivatives of the neuron
+
+Differentiate $y = w x + b$ with respect to each input, treating the others as constants:
+
+| Derivative | Value | Why |
+|---|---|---|
+| $\frac{\partial y}{\partial w}$ | $x$ | $w x$ is linear in $w$ with slope $x$; $b$ doesn't depend on $w$ |
+| $\frac{\partial y}{\partial b}$ | $1$ | $b$ enters with coefficient 1 |
+| $\frac{\partial y}{\partial x}$ | $w$ | $w x$ is linear in $x$ with slope $w$ |
+
+### Step 2: the chain rule
+
+$L$ depends on $w$ only through $y$, so
+$\frac{\partial L}{\partial w} = \frac{\partial L}{\partial y} \cdot \frac{\partial y}{\partial w}$.
+The neuron doesn't know which loss follows it, so `Neuron::backward()` receives
+$g = \frac{\partial L}{\partial y}$ as `output_gradient` and multiplies it by the local derivatives:
+
+$$
+\frac{\partial L}{\partial w} = g \cdot x, \qquad
+\frac{\partial L}{\partial b} = g, \qquad
+\frac{\partial L}{\partial x} = g \cdot w
+$$
+
+**Intuition:** nudge $w$ by a small $\varepsilon$. Then $y$ changes by $x\varepsilon$, and $L$
+changes by $g x \varepsilon$. A large input $x$ gives $w$ a lot of influence, so it gets a large
+gradient. An input of $x = 0$ means $w$ had no effect on this sample, so its gradient is 0.
+
+### Where g comes from
+
+For the mean squared error over $N$ samples, $L = \frac{1}{N}\sum_i (y_i - t_i)^2$, so
+
+$$
+g_i = \frac{\partial L}{\partial y_i} = \frac{2}{N}\,(y_i - t_i)
+$$
+
+This is `loss_function::mean_squared_error_gradient()`. $g > 0$ means the prediction is too
+high, and $g < 0$ means it's too low. $w$ and $b$ appear in every sample's prediction, so their
+total gradient is the **sum over all samples**. That's why `backward()` adds with `+=`, and
+`zero_gradient()` resets the sums before each step.
+
+### Worked example (one sample, $N = 1$)
+
+Take $w = 2$, $b = 1$, $x = 3$, target $t = 5$:
+
+| Quantity | Calculation | Value |
+|---|---|---|
+| Forward: $y$ | $2 \cdot 3 + 1$ | 7 |
+| Loss: $L$ | $(7 - 5)^2$ | 4 |
+| $g = \partial L / \partial y$ | $2 \cdot (7 - 5)$ | 4 |
+| $\partial L / \partial w$ | $g \cdot x = 4 \cdot 3$ | **12** |
+| $\partial L / \partial b$ | $g = 4$ | **4** |
+| $\partial L / \partial x$ | $g \cdot w = 4 \cdot 2$ | **8** |
+
+**Numerical check**, the same idea as the gradient-check tests: with $w = 2.001$, $y = 7.003$
+and $L = 2.003^2 = 4.012009$. So $\Delta L / \Delta w \approx 0.012009 / 0.001 \approx 12.01$,
+which matches $\partial L / \partial w = 12$.
+
+**One gradient-descent step** with learning rate $0.1$ gives $w \leftarrow 2 - 0.1 \cdot 12 = 0.8$
+and $b \leftarrow 1 - 0.1 \cdot 4 = 0.6$. Then $y = 0.8 \cdot 3 + 0.6 = 3.0$ overshoots below the
+target 5, and later steps settle in. With many samples, the per-sample gradients average out,
+and training converges to $w \approx 2$, $b \approx 1$.
+
+### Why compute ∂L/∂x?
+
+For a single neuron, $x$ is the input data, so nobody uses $\frac{\partial L}{\partial x}$. In a
+network, this neuron's $x$ is the **previous layer's output**. $\frac{\partial L}{\partial x}$
+becomes the $g$ that layer receives, and it repeats the same steps. That's backpropagation: each
+layer turns "gradient of my output" into "gradients of my parameters" plus "gradient of my
+input", and passes the latter backwards.
+
+### Preview: stage 2
+
+With many inputs and outputs, $\mathbf{y} = W\mathbf{x} + \mathbf{b}$ with a weight matrix $W$.
+The same rules become matrix operations:
+
+$$
+\frac{\partial L}{\partial W} = \mathbf{g}\,\mathbf{x}^\top, \qquad
+\frac{\partial L}{\partial \mathbf{b}} = \mathbf{g}, \qquad
+\frac{\partial L}{\partial \mathbf{x}} = W^\top \mathbf{g}
+$$
+
 ## Adding a stage
 
 1. Add a layer in `libs/neural-network`, a loss in `libs/loss-function` and so on, each with a `<file>.test.cpp` next to it.
