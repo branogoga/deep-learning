@@ -2,9 +2,9 @@
 
 #include <filesystem>
 
-#include "dl/io/safetensors.hpp"
 #include "dl/neural-network/neuron.hpp"
 #include "dl/onnx/model_builder.hpp"
+#include "dl/serialization/safetensors.hpp"
 
 namespace dl::models {
 
@@ -13,9 +13,10 @@ namespace dl::models {
 //   "weight": [out_features, in_features] = [1, 1]
 //   "bias":   [out_features]              = [1]
 
-[[nodiscard]] io::TensorMap single_neuron_state(const neural_network::Neuron& neuron);
+[[nodiscard]] serialization::TensorMap single_neuron_state(const neural_network::Neuron& neuron);
 /// Throws std::runtime_error if tensors are missing or have the wrong shape.
-[[nodiscard]] neural_network::Neuron single_neuron_from_state(const io::TensorMap& state);
+[[nodiscard]] neural_network::Neuron
+single_neuron_from_state(const serialization::TensorMap& state);
 
 /// Checkpoint as .safetensors, tagged with metadata {"model": "neuron", "format_version": "1"}.
 void save_single_neuron(const std::filesystem::path& path, const neural_network::Neuron& neuron);

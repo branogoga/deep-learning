@@ -21,10 +21,10 @@ public:
 
     [[nodiscard]] Scalar forward(Scalar x) const noexcept;
 
-    /// Accumulates dL/dw and dL/db (call zero_grad() between steps) and returns dL/dx.
-    Scalar backward(Scalar x, Scalar grad_output) noexcept;
+    /// Accumulates dL/dw and dL/db (call zero_gradient() between steps) and returns dL/dx.
+    Scalar backward(Scalar x, Scalar output_gradient) noexcept;
 
-    void zero_grad() noexcept;
+    void zero_gradient() noexcept;
 
     [[nodiscard]] std::array<Parameter*, 2> parameters() noexcept { return {&weight_, &bias_}; }
 

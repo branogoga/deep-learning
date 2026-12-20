@@ -9,21 +9,21 @@ namespace dl::onnx {
 namespace {
 
 ModelBuilder make_linear_model() {
-    ModelBuilder b{"linear"};
-    b.add_input("x", {std::string{"batch"}, std::int64_t{2}});
-    b.add_initializer("w", Tensor({3, 2}, {1, 2, 3, 4, 5, 6}));
-    b.add_initializer("b", Tensor({3}, {0.5F, -1, 2}));
-    b.add_node("Gemm", {"x", "w", "b"}, {"y"}, {{"transB", std::int64_t{1}}});
-    b.add_output("y", {std::string{"batch"}, std::int64_t{3}});
-    return b;
+    ModelBuilder builder{"linear"};
+    builder.add_input("x", {std::string{"batch"}, std::int64_t{2}});
+    builder.add_initializer("w", Tensor({3, 2}, {1, 2, 3, 4, 5, 6}));
+    builder.add_initializer("b", Tensor({3}, {0.5F, -1, 2}));
+    builder.add_node("Gemm", {"x", "w", "b"}, {"y"}, {{"transB", std::int64_t{1}}});
+    builder.add_output("y", {std::string{"batch"}, std::int64_t{3}});
+    return builder;
 }
 
 TEST(OnnxModelBuilder, ProducesAValidModel) {
-    const ModelBuilder b = make_linear_model();
-    EXPECT_NO_THROW(b.check());
+    const ModelBuilder builder = make_linear_model();
+    EXPECT_NO_THROW(builder.check());
 
     ::onnx::ModelProto model;
-    ASSERT_TRUE(model.ParseFromString(b.serialize()));
+    ASSERT_TRUE(model.ParseFromString(builder.serialize()));
 
     EXPECT_EQ(model.producer_name(), "deep-learning");
     ASSERT_EQ(model.opset_import_size(), 1);
@@ -55,20 +55,20 @@ TEST(OnnxModelBuilder, ProducesAValidModel) {
 }
 
 TEST(OnnxModelBuilder, CheckerRejectsUnknownOperator) {
-    ModelBuilder b{"bad"};
-    b.add_input("x", {std::int64_t{1}});
-    b.add_node("NoSuchOp", {"x"}, {"y"});
-    b.add_output("y", {std::int64_t{1}});
-    EXPECT_THROW(b.check(), std::runtime_error);
-    EXPECT_THROW((void)b.serialize(), std::runtime_error);
+    ModelBuilder builder{"bad"};
+    builder.add_input("x", {std::int64_t{1}});
+    builder.add_node("NoSuchOp", {"x"}, {"y"});
+    builder.add_output("y", {std::int64_t{1}});
+    EXPECT_THROW(builder.check(), std::runtime_error);
+    EXPECT_THROW((void)builder.serialize(), std::runtime_error);
 }
 
 TEST(OnnxModelBuilder, CheckerRejectsUndefinedInput) {
-    ModelBuilder b{"bad"};
-    b.add_input("x", {std::int64_t{1}});
-    b.add_node("Relu", {"not_defined"}, {"y"});
-    b.add_output("y", {std::int64_t{1}});
-    EXPECT_THROW(b.check(), std::runtime_error);
+    ModelBuilder builder{"bad"};
+    builder.add_input("x", {std::int64_t{1}});
+    builder.add_node("Relu", {"not_defined"}, {"y"});
+    builder.add_output("y", {std::int64_t{1}});
+    EXPECT_THROW(builder.check(), std::runtime_error);
 }
 
 } // namespace

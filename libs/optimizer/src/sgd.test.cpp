@@ -11,14 +11,14 @@ namespace {
 TEST(Sgd, StepMovesAgainstGradient) {
     neural_network::Parameter a{1.0F, 2.0F};
     neural_network::Parameter b{-1.0F, -4.0F};
-    const std::array<neural_network::Parameter*, 2> params{&a, &b};
+    const std::array<neural_network::Parameter*, 2> parameters{&a, &b};
 
     const Sgd sgd{0.1F};
-    sgd.step(params);
+    sgd.step(parameters);
 
     EXPECT_FLOAT_EQ(a.value, 0.8F);
     EXPECT_FLOAT_EQ(b.value, -0.6F);
-    EXPECT_FLOAT_EQ(a.grad, 2.0F) << "step must not touch gradients";
+    EXPECT_FLOAT_EQ(a.gradient, 2.0F) << "step must not touch gradients";
 }
 
 TEST(Sgd, RejectsNonPositiveLearningRate) {

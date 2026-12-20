@@ -1,4 +1,4 @@
-#include "dl/io/safetensors.hpp"
+#include "dl/serialization/safetensors.hpp"
 
 #include <cstdint>
 #include <cstring>
@@ -9,7 +9,7 @@
 #include <gtest/gtest.h>
 #include <nlohmann/json.hpp>
 
-namespace dl::io {
+namespace dl::serialization {
 namespace {
 
 std::uint64_t header_size_of(const std::string& bytes) {
@@ -24,7 +24,8 @@ nlohmann::json header_of(const std::string& bytes) {
     return nlohmann::json::parse(bytes.substr(8, header_size_of(bytes)));
 }
 
-// Builds a file by hand, exactly as the spec describes, independent of serialize_safetensors.
+// Builds a file by hand, exactly as the specification describes, independent of
+// serialize_safetensors.
 std::string handmade_file(const std::string& header, const std::vector<float>& values) {
     std::string out;
     for (std::size_t i = 0; i < 8; ++i) {
@@ -128,4 +129,4 @@ TEST(Safetensors, SavesAndLoadsFiles) {
 }
 
 } // namespace
-} // namespace dl::io
+} // namespace dl::serialization

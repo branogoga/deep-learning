@@ -12,7 +12,7 @@ namespace {
 constexpr const char* kModelName = "neuron";
 constexpr const char* kFormatVersion = "1";
 
-const Tensor& require_tensor(const io::TensorMap& state, const std::string& name,
+const Tensor& require_tensor(const serialization::TensorMap& state, const std::string& name,
                              const Tensor::Shape& shape) {
     const auto it = state.find(name);
     if (it == state.end()) {
@@ -28,25 +28,25 @@ const Tensor& require_tensor(const io::TensorMap& state, const std::string& name
 
 } // namespace
 
-io::TensorMap single_neuron_state(const neural_network::Neuron& neuron) {
+serialization::TensorMap single_neuron_state(const neural_network::Neuron& neuron) {
     return {
         {"weight", Tensor({1, 1}, neuron.weight().value)},
         {"bias", Tensor({1}, neuron.bias().value)},
     };
 }
 
-neural_network::Neuron single_neuron_from_state(const io::TensorMap& state) {
+neural_network::Neuron single_neuron_from_state(const serialization::TensorMap& state) {
     return neural_network::Neuron{require_tensor(state, "weight", {1, 1})[0],
                                   require_tensor(state, "bias", {1})[0]};
 }
 
 void save_single_neuron(const std::filesystem::path& path, const neural_network::Neuron& neuron) {
-    io::save_safetensors(path, single_neuron_state(neuron),
-                         {{"model", kModelName}, {"format_version", kFormatVersion}});
+    serialization::save_safetensors(path, single_neuron_state(neuron),
+                                    {{"model", kModelName}, {"format_version", kFormatVersion}});
 }
 
 neural_network::Neuron load_single_neuron(const std::filesystem::path& path) {
-    const io::Safetensors file = io::load_safetensors(path);
+    const serialization::Safetensors file = serialization::load_safetensors(path);
     const auto model = file.metadata.find("model");
     if (model == file.metadata.end() || model->second != kModelName) {
         throw std::runtime_error(std::format("'{}' is not a neuron checkpoint", path.string()));
@@ -60,17 +60,17 @@ neural_network::Neuron load_single_neuron(const std::filesystem::path& path) {
 }
 
 onnx::ModelBuilder single_neuron_to_onnx(const neural_network::Neuron& neuron) {
-    const io::TensorMap state = single_neuron_state(neuron);
+    const serialization::TensorMap state = single_neuron_state(neuron);
 
-    onnx::ModelBuilder b{kModelName};
-    b.set_doc_string("Single neuron y = w*x + b (stage 1)");
-    b.add_input("x", {std::string{"batch"}, std::int64_t{1}});
-    b.add_initializer("weight", state.at("weight"));
-    b.add_initializer("bias", state.at("bias"));
+    onnx::ModelBuilder builder{kModelName};
+    builder.set_doc_string("Single neuron y = w*x + b (stage 1)");
+    builder.add_input("x", {std::string{"batch"}, std::int64_t{1}});
+    builder.add_initializer("weight", state.at("weight"));
+    builder.add_initializer("bias", state.at("bias"));
     // Gemm: Y = X * W^T + B   (transB=1 because weight is stored as [out, in])
-    b.add_node("Gemm", {"x", "weight", "bias"}, {"y"}, {{"transB", std::int64_t{1}}});
-    b.add_output("y", {std::string{"batch"}, std::int64_t{1}});
-    return b;
+    builder.add_node("Gemm", {"x", "weight", "bias"}, {"y"}, {{"transB", std::int64_t{1}}});
+    builder.add_output("y", {std::string{"batch"}, std::int64_t{1}});
+    return builder;
 }
 
 void export_single_neuron_onnx(const std::filesystem::path& path,

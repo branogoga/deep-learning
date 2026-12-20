@@ -10,9 +10,9 @@ Sgd::Sgd(Scalar learning_rate) : learning_rate_(learning_rate) {
     }
 }
 
-void Sgd::step(std::span<neural_network::Parameter* const> params) const noexcept {
-    for (neural_network::Parameter* p : params) {
-        p->value -= learning_rate_ * p->grad;
+void Sgd::step(std::span<neural_network::Parameter* const> parameters) const noexcept {
+    for (neural_network::Parameter* parameter : parameters) {
+        parameter->value -= learning_rate_ * parameter->gradient;
     }
 }
 

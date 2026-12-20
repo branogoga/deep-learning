@@ -10,27 +10,27 @@ namespace dl {
 
 namespace {
 
-void require_same_shape(const Tensor& a, const Tensor& b, const char* op) {
+void require_same_shape(const Tensor& a, const Tensor& b, const char* operation) {
     if (a.shape() != b.shape()) {
-        throw std::invalid_argument(std::format("{}: shape mismatch {} vs {}", op,
+        throw std::invalid_argument(std::format("{}: shape mismatch {} vs {}", operation,
                                                 to_string(a.shape()), to_string(b.shape())));
     }
 }
 
-void require_rank(const Tensor& t, Index rank, const char* op) {
+void require_rank(const Tensor& t, Index rank, const char* operation) {
     if (t.rank() != rank) {
-        throw std::invalid_argument(
-            std::format("{}: expected rank {}, got shape {}", op, rank, to_string(t.shape())));
+        throw std::invalid_argument(std::format("{}: expected rank {}, got shape {}", operation,
+                                                rank, to_string(t.shape())));
     }
 }
 
-template <typename Op>
-void apply_elementwise(Tensor& a, const Tensor& b, const char* name, Op op) {
+template <typename Operation>
+void apply_elementwise(Tensor& a, const Tensor& b, const char* name, Operation operation) {
     require_same_shape(a, b, name);
     auto lhs = a.data();
     auto rhs = b.data();
     for (Index i = 0; i < lhs.size(); ++i) {
-        lhs[i] = op(lhs[i], rhs[i]);
+        lhs[i] = operation(lhs[i], rhs[i]);
     }
 }
 
@@ -67,26 +67,26 @@ Index Tensor::dim(Index axis) const {
     return shape_[axis];
 }
 
-Index Tensor::checked_offset(std::span<const Index> idx) const {
-    if (idx.size() != rank()) {
+Index Tensor::checked_offset(std::span<const Index> indices) const {
+    if (indices.size() != rank()) {
         throw std::invalid_argument(
-            std::format("at: {} indices given for rank {}", idx.size(), rank()));
+            std::format("at: {} indices given for rank {}", indices.size(), rank()));
     }
-    for (Index i = 0; i < idx.size(); ++i) {
-        if (idx[i] >= shape_[i]) {
+    for (Index i = 0; i < indices.size(); ++i) {
+        if (indices[i] >= shape_[i]) {
             throw std::out_of_range(std::format("at: index {} out of range for axis {} of size {}",
-                                                idx[i], i, shape_[i]));
+                                                indices[i], i, shape_[i]));
         }
     }
-    return offset(idx);
+    return offset(indices);
 }
 
-Scalar& Tensor::at(std::initializer_list<Index> idx) {
-    return data_[checked_offset({idx.begin(), idx.end()})];
+Scalar& Tensor::at(std::initializer_list<Index> indices) {
+    return data_[checked_offset({indices.begin(), indices.end()})];
 }
 
-const Scalar& Tensor::at(std::initializer_list<Index> idx) const {
-    return data_[checked_offset({idx.begin(), idx.end()})];
+const Scalar& Tensor::at(std::initializer_list<Index> indices) const {
+    return data_[checked_offset({indices.begin(), indices.end()})];
 }
 
 Tensor Tensor::reshape(Shape new_shape) const {
@@ -112,9 +112,9 @@ Tensor& Tensor::operator*=(const Tensor& other) {
     return *this;
 }
 
-Tensor& Tensor::operator*=(Scalar s) {
-    for (auto& v : data_) {
-        v *= s;
+Tensor& Tensor::operator*=(Scalar factor) {
+    for (auto& value : data_) {
+        value *= factor;
     }
     return *this;
 }

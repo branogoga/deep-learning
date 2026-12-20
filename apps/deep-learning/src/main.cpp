@@ -13,8 +13,8 @@ int main(int argc, char** argv) {
     auto* train = app.add_subcommand("train", "Train a model");
     auto* predict = app.add_subcommand("predict", "Run a trained model");
     auto* exporter = app.add_subcommand("export", "Export a trained model to ONNX");
-    for (auto* cmd : {train, predict, exporter}) {
-        cmd->require_subcommand(1);
+    for (auto* command : {train, predict, exporter}) {
+        command->require_subcommand(1);
     }
 
     // Each stage registers its own `train|predict|export <model>` subcommands.

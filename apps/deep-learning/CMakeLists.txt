@@ -20,12 +20,12 @@ if(DL_BUILD_TESTS)
     set(_neuron_model ${CMAKE_CURRENT_BINARY_DIR}/smoke_neuron.safetensors)
     add_test(NAME cli.train_neuron
         COMMAND deep-learning train neuron --epochs 300 --noise 0 --log-every 100
-                --out ${_neuron_model})
+                --output ${_neuron_model})
     add_test(NAME cli.predict_neuron
         COMMAND deep-learning predict neuron --model ${_neuron_model} -- -1 0 3.5)
     add_test(NAME cli.export_neuron
         COMMAND deep-learning export neuron --model ${_neuron_model}
-                --out ${CMAKE_CURRENT_BINARY_DIR}/smoke_neuron.onnx)
+                --output ${CMAKE_CURRENT_BINARY_DIR}/smoke_neuron.onnx)
     # The `dl` alias must behave exactly like `deep-learning`.
     add_test(NAME cli.alias_dl
         COMMAND ${_dl_alias} predict neuron --model ${_neuron_model} 3.5)

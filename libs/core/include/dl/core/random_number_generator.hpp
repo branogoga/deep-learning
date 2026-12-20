@@ -12,16 +12,16 @@ namespace dl {
 ///
 /// Note: std distributions are implementation-defined, so sequences are reproducible
 /// for a given standard library, not across standard libraries.
-class Rng {
+class RandomNumberGenerator {
 public:
-    explicit Rng(std::uint64_t seed = 42) : engine_(seed) {}
+    explicit RandomNumberGenerator(std::uint64_t seed = 42) : engine_(seed) {}
 
     Scalar uniform(Scalar lo, Scalar hi) {
         return std::uniform_real_distribution<Scalar>(lo, hi)(engine_);
     }
 
-    Scalar normal(Scalar mean, Scalar stddev) {
-        return std::normal_distribution<Scalar>(mean, stddev)(engine_);
+    Scalar normal(Scalar mean, Scalar standard_deviation) {
+        return std::normal_distribution<Scalar>(mean, standard_deviation)(engine_);
     }
 
     std::mt19937_64& engine() noexcept { return engine_; }

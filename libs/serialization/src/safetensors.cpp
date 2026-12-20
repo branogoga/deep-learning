@@ -1,4 +1,4 @@
-#include "dl/io/safetensors.hpp"
+#include "dl/serialization/safetensors.hpp"
 
 #include <array>
 #include <bit>
@@ -14,7 +14,7 @@
 
 #include <nlohmann/json.hpp>
 
-namespace dl::io {
+namespace dl::serialization {
 
 namespace {
 
@@ -24,7 +24,7 @@ static_assert(sizeof(Scalar) == 4 && std::numeric_limits<Scalar>::is_iec559,
               "safetensors F32 requires Scalar to be a 32-bit IEEE float");
 
 constexpr std::string_view kMetadataKey = "__metadata__";
-constexpr std::string_view kDtype = "F32";
+constexpr std::string_view kDataType = "F32";
 constexpr std::size_t kHeaderSizeBytes = 8;
 constexpr std::size_t kDataAlignment = 8;
 // A sanity limit so that a corrupt size field cannot make us allocate gigabytes.
@@ -65,7 +65,7 @@ std::string serialize_safetensors(const TensorMap& tensors, const Metadata& meta
         }
         const std::size_t bytes = tensor.size() * sizeof(Scalar);
         header[name] = {
-            {"dtype", kDtype},
+            {"dtype", kDataType},
             {"shape", tensor.shape()},
             {"data_offsets", nlohmann::json::array({offset, offset + bytes})},
         };
@@ -73,7 +73,8 @@ std::string serialize_safetensors(const TensorMap& tensors, const Metadata& meta
     }
 
     std::string header_text = header.dump();
-    // Pad with spaces so that the data block starts 8-byte aligned (recommended by the spec).
+    // Pad with spaces so that the data block starts 8-byte aligned (recommended by the
+    // specification).
     header_text.append((kDataAlignment - (kHeaderSizeBytes + header_text.size()) % kDataAlignment) %
                            kDataAlignment,
                        ' ');
@@ -113,7 +114,7 @@ Safetensors deserialize_safetensors(std::string_view bytes) {
                 continue;
             }
             const auto dtype = entry.at("dtype").get<std::string>();
-            if (dtype != kDtype) {
+            if (dtype != kDataType) {
                 fail(std::format("tensor '{}': unsupported dtype {}", name, dtype));
             }
             auto shape = entry.at("shape").get<Tensor::Shape>();
@@ -158,4 +159,4 @@ Safetensors load_safetensors(const std::filesystem::path& path) {
     return deserialize_safetensors(bytes);
 }
 
-} // namespace dl::io
+} // namespace dl::serialization

@@ -17,7 +17,7 @@ std::filesystem::path temp_path(const char* name) {
 }
 
 TEST(SingleNeuronIo, StateUsesDenseLayerLayout) {
-    const io::TensorMap state = single_neuron_state(neural_network::Neuron{2.0F, 1.0F});
+    const serialization::TensorMap state = single_neuron_state(neural_network::Neuron{2.0F, 1.0F});
     EXPECT_EQ(state.at("weight"), Tensor({1, 1}, {2.0F}));
     EXPECT_EQ(state.at("bias"), Tensor({1}, {1.0F}));
 }
@@ -41,7 +41,8 @@ TEST(SingleNeuronIo, SafetensorsRoundTrip) {
 
 TEST(SingleNeuronIo, LoadRejectsOtherModels) {
     const auto path = temp_path("dl_not_a_neuron.safetensors");
-    io::save_safetensors(path, single_neuron_state(neural_network::Neuron{}), {{"model", "mlp"}});
+    serialization::save_safetensors(path, single_neuron_state(neural_network::Neuron{}),
+                                    {{"model", "mlp"}});
     EXPECT_THROW((void)load_single_neuron(path), std::runtime_error);
     std::filesystem::remove(path);
 }
@@ -73,8 +74,8 @@ TEST(SingleNeuronIo, OnnxRuntimeMatchesForward) {
                                output_names.data(), 1);
 
     ASSERT_EQ(outputs.size(), 1U);
-    const auto info = outputs[0].GetTensorTypeAndShapeInfo();
-    ASSERT_EQ(info.GetShape(), (std::vector<std::int64_t>{4, 1}));
+    const auto type_and_shape = outputs[0].GetTensorTypeAndShapeInfo();
+    ASSERT_EQ(type_and_shape.GetShape(), (std::vector<std::int64_t>{4, 1}));
     const float* y = outputs[0].GetTensorData<float>();
     for (std::size_t i = 0; i < x.size(); ++i) {
         EXPECT_FLOAT_EQ(y[i], neuron.forward(x[i])) << "x = " << x[i];

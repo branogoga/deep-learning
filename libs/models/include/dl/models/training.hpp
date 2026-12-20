@@ -7,7 +7,7 @@
 namespace dl::models {
 
 /// Hyper-parameters shared by the training recipes.
-struct TrainConfig {
+struct TrainingConfiguration {
     Index epochs{200};
     Scalar learning_rate{0.1F};
 };

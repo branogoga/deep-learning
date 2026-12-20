@@ -35,7 +35,7 @@ After the first run you can use CMake directly: `cmake --build --preset debug`, 
 
 ```sh
 build/debug/apps/deep-learning/deep-learning --help   # short alias: build/debug/apps/deep-learning/dl
-build/debug/apps/deep-learning/dl train neuron --epochs 200 --noise 0.1 --out neuron.safetensors
+build/debug/apps/deep-learning/dl train neuron --epochs 200 --noise 0.1 --output neuron.safetensors
 build/debug/apps/deep-learning/dl predict neuron -m neuron.safetensors -- -2 0 3.5
 build/debug/apps/deep-learning/dl export neuron -m neuron.safetensors -o neuron.onnx
 ```
@@ -55,13 +55,13 @@ ONNX checker, and tests run it in ONNX Runtime to compare the results with our o
 
 | Path | Contents |
 |---|---|
-| `libs/core` | `Scalar`/`Index` types, seeded `Rng` (header-only) |
+| `libs/core` | `Scalar`/`Index` types, seeded `RandomNumberGenerator` (header-only) |
 | `libs/tensor` | Row-major N-d `Tensor`, elementwise ops, `matmul`, `transpose` |
 | `libs/neural-network` | `Parameter`, layers (`Neuron` so far) with hand-written `backward()` |
 | `libs/loss-function` | Loss functions and their gradients (`mse`) |
 | `libs/optimizer` | Optimizers (`Sgd`) |
 | `libs/data` | Dataset generators (`make_linear`) |
-| `libs/io` | safetensors reader/writer |
+| `libs/serialization` | safetensors reader/writer |
 | `libs/onnx` | `ModelBuilder`: builds, checks and saves ONNX graphs (wraps protobuf) |
 | `libs/models` | Per stage: training recipe, checkpoint save/load, ONNX export |
 | `apps/deep-learning` | CLI `deep-learning` (+ symlink alias `dl`): `train` / `predict` / `export <model>`, one file per stage in `src/commands/` |

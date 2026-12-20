@@ -16,9 +16,9 @@ TEST(Mse, ZeroForPerfectPrediction) {
 }
 
 TEST(Mse, KnownValue) {
-    const std::vector<Scalar> pred{1, 2, 3};
-    const std::vector<Scalar> target{2, 2, 5};
-    EXPECT_FLOAT_EQ(mse(pred, target), (1.0F + 0.0F + 4.0F) / 3.0F);
+    const std::vector<Scalar> predictions{1, 2, 3};
+    const std::vector<Scalar> targets{2, 2, 5};
+    EXPECT_FLOAT_EQ(mse(predictions, targets), (1.0F + 0.0F + 4.0F) / 3.0F);
 }
 
 TEST(Mse, RejectsBadSizes) {
@@ -27,17 +27,17 @@ TEST(Mse, RejectsBadSizes) {
     const std::vector<Scalar> empty;
     EXPECT_THROW((void)mse(a, b), std::invalid_argument);
     EXPECT_THROW((void)mse(empty, empty), std::invalid_argument);
-    EXPECT_THROW((void)mse_grad(a, b), std::invalid_argument);
+    EXPECT_THROW((void)mse_gradient(a, b), std::invalid_argument);
 }
 
 TEST(Mse, GradientMatchesNumericalEstimate) {
-    std::vector<Scalar> pred{0.5F, -1.0F, 2.0F};
-    const std::vector<Scalar> target{1.0F, 0.0F, 1.5F};
-    const std::vector<Scalar> grad = mse_grad(pred, target);
-    for (std::size_t i = 0; i < pred.size(); ++i) {
+    std::vector<Scalar> predictions{0.5F, -1.0F, 2.0F};
+    const std::vector<Scalar> targets{1.0F, 0.0F, 1.5F};
+    const std::vector<Scalar> gradient = mse_gradient(predictions, targets);
+    for (std::size_t i = 0; i < predictions.size(); ++i) {
         const Scalar numeric =
-            testing::numerical_gradient([&] { return mse(pred, target); }, pred[i]);
-        EXPECT_NEAR(grad[i], numeric, 1e-3) << "element " << i;
+            testing::numerical_gradient([&] { return mse(predictions, targets); }, predictions[i]);
+        EXPECT_NEAR(gradient[i], numeric, 1e-3) << "element " << i;
     }
 }
 

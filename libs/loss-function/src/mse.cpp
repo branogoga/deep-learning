@@ -7,33 +7,35 @@ namespace dl::loss_function {
 
 namespace {
 
-void validate(std::span<const Scalar> pred, std::span<const Scalar> target) {
-    if (pred.empty() || pred.size() != target.size()) {
-        throw std::invalid_argument(std::format(
-            "mse: need equal, non-empty sizes (pred={}, target={})", pred.size(), target.size()));
+void validate(std::span<const Scalar> predictions, std::span<const Scalar> targets) {
+    if (predictions.empty() || predictions.size() != targets.size()) {
+        throw std::invalid_argument(
+            std::format("mse: need equal, non-empty sizes (predictions={}, targets={})",
+                        predictions.size(), targets.size()));
     }
 }
 
 } // namespace
 
-Scalar mse(std::span<const Scalar> pred, std::span<const Scalar> target) {
-    validate(pred, target);
+Scalar mse(std::span<const Scalar> predictions, std::span<const Scalar> targets) {
+    validate(predictions, targets);
     double sum = 0.0; // accumulate in double to limit rounding error on large batches
-    for (Index i = 0; i < pred.size(); ++i) {
-        const double diff = static_cast<double>(pred[i]) - static_cast<double>(target[i]);
+    for (Index i = 0; i < predictions.size(); ++i) {
+        const double diff = static_cast<double>(predictions[i]) - static_cast<double>(targets[i]);
         sum += diff * diff;
     }
-    return static_cast<Scalar>(sum / static_cast<double>(pred.size()));
+    return static_cast<Scalar>(sum / static_cast<double>(predictions.size()));
 }
 
-std::vector<Scalar> mse_grad(std::span<const Scalar> pred, std::span<const Scalar> target) {
-    validate(pred, target);
-    const Scalar scale = Scalar{2} / static_cast<Scalar>(pred.size());
-    std::vector<Scalar> grad(pred.size());
-    for (Index i = 0; i < pred.size(); ++i) {
-        grad[i] = scale * (pred[i] - target[i]);
+std::vector<Scalar> mse_gradient(std::span<const Scalar> predictions,
+                                 std::span<const Scalar> targets) {
+    validate(predictions, targets);
+    const Scalar scale = Scalar{2} / static_cast<Scalar>(predictions.size());
+    std::vector<Scalar> gradient(predictions.size());
+    for (Index i = 0; i < predictions.size(); ++i) {
+        gradient[i] = scale * (predictions[i] - targets[i]);
     }
-    return grad;
+    return gradient;
 }
 
 } // namespace dl::loss_function

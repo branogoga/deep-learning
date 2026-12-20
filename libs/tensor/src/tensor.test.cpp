@@ -8,21 +8,21 @@ namespace dl {
 namespace {
 
 TEST(Tensor, ConstructsWithShapeAndFill) {
-    const Tensor t({2, 3}, 1.5F);
-    EXPECT_EQ(t.rank(), 2U);
-    EXPECT_EQ(t.size(), 6U);
-    EXPECT_EQ(t.dim(0), 2U);
-    EXPECT_EQ(t.dim(1), 3U);
-    for (const Scalar v : t.data()) {
+    const Tensor tensor({2, 3}, 1.5F);
+    EXPECT_EQ(tensor.rank(), 2U);
+    EXPECT_EQ(tensor.size(), 6U);
+    EXPECT_EQ(tensor.dim(0), 2U);
+    EXPECT_EQ(tensor.dim(1), 3U);
+    for (const Scalar v : tensor.data()) {
         EXPECT_FLOAT_EQ(v, 1.5F);
     }
 }
 
 TEST(Tensor, RankZeroIsAScalar) {
-    const Tensor t(Tensor::Shape{}, 7.0F);
-    EXPECT_EQ(t.rank(), 0U);
-    EXPECT_EQ(t.size(), 1U);
-    EXPECT_FLOAT_EQ(t[0], 7.0F);
+    const Tensor tensor(Tensor::Shape{}, 7.0F);
+    EXPECT_EQ(tensor.rank(), 0U);
+    EXPECT_EQ(tensor.size(), 1U);
+    EXPECT_FLOAT_EQ(tensor[0], 7.0F);
 }
 
 TEST(Tensor, RejectsDataOfWrongSize) {
@@ -30,28 +30,28 @@ TEST(Tensor, RejectsDataOfWrongSize) {
 }
 
 TEST(Tensor, IndexingIsRowMajor) {
-    const Tensor t({2, 3}, {0, 1, 2, 3, 4, 5});
-    EXPECT_FLOAT_EQ(t(0, 0), 0.0F);
-    EXPECT_FLOAT_EQ(t(0, 2), 2.0F);
-    EXPECT_FLOAT_EQ(t(1, 0), 3.0F);
-    EXPECT_FLOAT_EQ(t(1, 2), 5.0F);
+    const Tensor tensor({2, 3}, {0, 1, 2, 3, 4, 5});
+    EXPECT_FLOAT_EQ(tensor(0, 0), 0.0F);
+    EXPECT_FLOAT_EQ(tensor(0, 2), 2.0F);
+    EXPECT_FLOAT_EQ(tensor(1, 0), 3.0F);
+    EXPECT_FLOAT_EQ(tensor(1, 2), 5.0F);
 }
 
 TEST(Tensor, AtChecksBounds) {
-    Tensor t({2, 3});
-    t.at({1, 2}) = 9.0F;
-    EXPECT_FLOAT_EQ(t(1, 2), 9.0F);
-    EXPECT_THROW((void)t.at({2, 0}), std::out_of_range);
-    EXPECT_THROW((void)t.at({0}), std::invalid_argument);
-    EXPECT_THROW((void)t.dim(2), std::out_of_range);
+    Tensor tensor({2, 3});
+    tensor.at({1, 2}) = 9.0F;
+    EXPECT_FLOAT_EQ(tensor(1, 2), 9.0F);
+    EXPECT_THROW((void)tensor.at({2, 0}), std::out_of_range);
+    EXPECT_THROW((void)tensor.at({0}), std::invalid_argument);
+    EXPECT_THROW((void)tensor.dim(2), std::out_of_range);
 }
 
 TEST(Tensor, ReshapeKeepsData) {
-    const Tensor t({2, 3}, {0, 1, 2, 3, 4, 5});
-    const Tensor r = t.reshape({3, 2});
-    EXPECT_EQ(r.shape(), (Tensor::Shape{3, 2}));
-    EXPECT_FLOAT_EQ(r(2, 1), 5.0F);
-    EXPECT_THROW((void)t.reshape({4, 2}), std::invalid_argument);
+    const Tensor tensor({2, 3}, {0, 1, 2, 3, 4, 5});
+    const Tensor reshaped = tensor.reshape({3, 2});
+    EXPECT_EQ(reshaped.shape(), (Tensor::Shape{3, 2}));
+    EXPECT_FLOAT_EQ(reshaped(2, 1), 5.0F);
+    EXPECT_THROW((void)tensor.reshape({4, 2}), std::invalid_argument);
 }
 
 TEST(Tensor, ElementwiseArithmetic) {

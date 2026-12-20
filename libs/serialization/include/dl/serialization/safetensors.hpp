@@ -7,7 +7,7 @@
 
 #include "dl/tensor/tensor.hpp"
 
-namespace dl::io {
+namespace dl::serialization {
 
 using TensorMap = std::map<std::string, Tensor>;
 using Metadata = std::map<std::string, std::string>;
@@ -41,4 +41,4 @@ void save_safetensors(const std::filesystem::path& path, const TensorMap& tensor
 
 [[nodiscard]] Safetensors load_safetensors(const std::filesystem::path& path);
 
-} // namespace dl::io
+} // namespace dl::serialization

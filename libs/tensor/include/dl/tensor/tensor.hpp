@@ -40,18 +40,18 @@ public:
     const Scalar& operator[](Index flat) const { return data_[flat]; }
 
     /// Multi-index access, e.g. t(row, col). Checked by assert in debug builds only.
-    template <std::integral... Idx>
-    Scalar& operator()(Idx... idx) {
-        return data_[offset(make_index(idx...))];
+    template <std::integral... IndexTypes>
+    Scalar& operator()(IndexTypes... indices) {
+        return data_[offset(make_indices(indices...))];
     }
-    template <std::integral... Idx>
-    const Scalar& operator()(Idx... idx) const {
-        return data_[offset(make_index(idx...))];
+    template <std::integral... IndexTypes>
+    const Scalar& operator()(IndexTypes... indices) const {
+        return data_[offset(make_indices(indices...))];
     }
 
     /// Multi-index access that always checks bounds and throws std::out_of_range.
-    Scalar& at(std::initializer_list<Index> idx);
-    [[nodiscard]] const Scalar& at(std::initializer_list<Index> idx) const;
+    Scalar& at(std::initializer_list<Index> indices);
+    [[nodiscard]] const Scalar& at(std::initializer_list<Index> indices) const;
 
     /// Same data, new shape. Throws std::invalid_argument if the element count differs.
     [[nodiscard]] Tensor reshape(Shape new_shape) const;
@@ -60,27 +60,27 @@ public:
     Tensor& operator+=(const Tensor& other);
     Tensor& operator-=(const Tensor& other);
     Tensor& operator*=(const Tensor& other); ///< Hadamard (elementwise) product.
-    Tensor& operator*=(Scalar s);
+    Tensor& operator*=(Scalar factor);
 
     friend bool operator==(const Tensor&, const Tensor&) = default;
 
 private:
-    template <std::integral... Idx>
-    static std::array<Index, sizeof...(Idx)> make_index(Idx... idx) {
-        return {static_cast<Index>(idx)...};
+    template <std::integral... IndexTypes>
+    static std::array<Index, sizeof...(IndexTypes)> make_indices(IndexTypes... indices) {
+        return {static_cast<Index>(indices)...};
     }
 
-    [[nodiscard]] Index offset(std::span<const Index> idx) const {
-        assert(idx.size() == shape_.size() && "wrong number of indices");
-        Index off = 0;
-        for (Index i = 0; i < idx.size(); ++i) {
-            assert(idx[i] < shape_[i] && "index out of range");
-            off = off * shape_[i] + idx[i];
+    [[nodiscard]] Index offset(std::span<const Index> indices) const {
+        assert(indices.size() == shape_.size() && "wrong number of indices");
+        Index flat_offset = 0;
+        for (Index i = 0; i < indices.size(); ++i) {
+            assert(indices[i] < shape_[i] && "index out of range");
+            flat_offset = flat_offset * shape_[i] + indices[i];
         }
-        return off;
+        return flat_offset;
     }
 
-    [[nodiscard]] Index checked_offset(std::span<const Index> idx) const;
+    [[nodiscard]] Index checked_offset(std::span<const Index> indices) const;
 
     Shape shape_;
     std::vector<Scalar> data_;
@@ -89,8 +89,8 @@ private:
 Tensor operator+(Tensor lhs, const Tensor& rhs);
 Tensor operator-(Tensor lhs, const Tensor& rhs);
 Tensor operator*(Tensor lhs, const Tensor& rhs); ///< Hadamard product.
-Tensor operator*(Tensor lhs, Scalar s);
-Tensor operator*(Scalar s, Tensor rhs);
+Tensor operator*(Tensor lhs, Scalar factor);
+Tensor operator*(Scalar factor, Tensor rhs);
 
 /// Matrix product of two rank-2 tensors: (m x k) * (k x n) -> (m x n).
 Tensor matmul(const Tensor& a, const Tensor& b);
