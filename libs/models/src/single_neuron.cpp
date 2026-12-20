@@ -3,8 +3,8 @@
 #include <stdexcept>
 #include <vector>
 
-#include "dl/loss-function/mse.hpp"
-#include "dl/optimizer/sgd.hpp"
+#include "dl/loss-function/mean_squared_error.hpp"
+#include "dl/optimizer/stochastic_gradient_descent.hpp"
 
 namespace dl::models {
 
@@ -30,23 +30,25 @@ TrainResult train_single_neuron(neural_network::Neuron& neuron, const data::Data
         throw std::invalid_argument("train_single_neuron: epochs must be > 0");
     }
 
-    const optimizer::Sgd sgd{configuration.learning_rate};
+    const optimizer::StochasticGradientDescent stochastic_gradient_descent{
+        configuration.learning_rate};
     Scalar loss_value = 0;
 
     for (Index epoch = 1; epoch <= configuration.epochs; ++epoch) {
         // Forward
         const std::vector<Scalar> predictions = predict_all(neuron, data);
-        loss_value = loss_function::mse(predictions, data.y);
+        loss_value = loss_function::mean_squared_error(predictions, data.y);
 
         // Backward
-        const std::vector<Scalar> gradient = loss_function::mse_gradient(predictions, data.y);
+        const std::vector<Scalar> gradient =
+            loss_function::mean_squared_error_gradient(predictions, data.y);
         neuron.zero_gradient();
         for (Index i = 0; i < data.size(); ++i) {
             neuron.backward(data.x[i], gradient[i]);
         }
 
         // Update
-        sgd.step(neuron.parameters());
+        stochastic_gradient_descent.step(neuron.parameters());
 
         if (on_epoch) {
             on_epoch(EpochReport{epoch, loss_value});
@@ -56,7 +58,7 @@ TrainResult train_single_neuron(neural_network::Neuron& neuron, const data::Data
 }
 
 Scalar evaluate_single_neuron(const neural_network::Neuron& neuron, const data::Dataset1D& data) {
-    return loss_function::mse(predict_all(neuron, data), data.y);
+    return loss_function::mean_squared_error(predict_all(neuron, data), data.y);
 }
 
 } // namespace dl::models

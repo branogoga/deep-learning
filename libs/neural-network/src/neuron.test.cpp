@@ -5,7 +5,7 @@
 
 #include <gtest/gtest.h>
 
-#include "dl/loss-function/mse.hpp"
+#include "dl/loss-function/mean_squared_error.hpp"
 #include "dl/testing/gradient_check.hpp"
 
 namespace dl::neural_network {
@@ -52,14 +52,15 @@ TEST(Neuron, GradientMatchesNumericalEstimate) {
         for (const Scalar x : xs) {
             predictions.push_back(neuron.forward(x));
         }
-        return loss_function::mse(predictions, ys);
+        return loss_function::mean_squared_error(predictions, ys);
     };
 
     std::vector<Scalar> predictions;
     for (const Scalar x : xs) {
         predictions.push_back(neuron.forward(x));
     }
-    const std::vector<Scalar> gradient = loss_function::mse_gradient(predictions, ys);
+    const std::vector<Scalar> gradient =
+        loss_function::mean_squared_error_gradient(predictions, ys);
     neuron.zero_gradient();
     for (std::size_t i = 0; i < xs.size(); ++i) {
         neuron.backward(xs[i], gradient[i]);

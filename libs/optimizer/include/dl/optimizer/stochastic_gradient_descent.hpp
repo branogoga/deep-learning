@@ -8,10 +8,10 @@
 namespace dl::optimizer {
 
 /// Plain stochastic gradient descent:  value -= learning_rate * gradient
-class Sgd {
+class StochasticGradientDescent {
 public:
     /// Throws std::invalid_argument unless learning_rate > 0.
-    explicit Sgd(Scalar learning_rate);
+    explicit StochasticGradientDescent(Scalar learning_rate);
 
     void step(std::span<neural_network::Parameter* const> parameters) const noexcept;
 

@@ -6,10 +6,10 @@
 
 namespace dl::models {
 
-/// Stage 1 recipe: full-batch gradient descent of a single Neuron with MSE loss.
+/// Stage 1 recipe: full-batch gradient descent of a single Neuron with mean squared error loss.
 ///
-/// Each epoch: forward all samples -> MSE -> dL/dy per sample -> Neuron::backward
-/// accumulates dL/dw, dL/db -> one SGD step.
+/// Each epoch: forward all samples -> mean squared error -> dL/dy per sample -> Neuron::backward
+/// accumulates dL/dw, dL/db -> one stochastic gradient descent step.
 TrainResult train_single_neuron(neural_network::Neuron& neuron, const data::Dataset1D& data,
                                 const TrainingConfiguration& configuration,
                                 const EpochCallback& on_epoch = {});

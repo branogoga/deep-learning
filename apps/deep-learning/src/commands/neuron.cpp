@@ -62,7 +62,7 @@ void run_train(const TrainOptions& options) {
     };
     models::train_single_neuron(neuron, data, options.training, log);
 
-    std::cout << std::format("Learned: y = {:.4f}*x + {:.4f}  (final MSE {:.6f})\n",
+    std::cout << std::format("Learned: y = {:.4f}*x + {:.4f}  (final mean squared error {:.6f})\n",
                              neuron.weight().value, neuron.bias().value,
                              models::evaluate_single_neuron(neuron, data));
 

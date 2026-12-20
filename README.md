@@ -58,8 +58,8 @@ ONNX checker, and tests run it in ONNX Runtime to compare the results with our o
 | `libs/core` | `Scalar`/`Index` types, seeded `RandomNumberGenerator` (header-only) |
 | `libs/tensor` | Row-major N-d `Tensor`, elementwise ops, `matmul`, `transpose` |
 | `libs/neural-network` | `Parameter`, layers (`Neuron` so far) with hand-written `backward()` |
-| `libs/loss-function` | Loss functions and their gradients (`mse`) |
-| `libs/optimizer` | Optimizers (`Sgd`) |
+| `libs/loss-function` | Loss functions and their gradients (`mean_squared_error`) |
+| `libs/optimizer` | Optimizers (`StochasticGradientDescent`) |
 | `libs/data` | Dataset generators (`make_linear`) |
 | `libs/serialization` | safetensors reader/writer |
 | `libs/onnx` | `ModelBuilder`: builds, checks and saves ONNX graphs (wraps protobuf) |
@@ -90,9 +90,9 @@ End-to-end CLI tests are defined in `apps/deep-learning/CMakeLists.txt`.
 
 **Rule for numerical precision:** `dl::Scalar` is `float`, the industry standard for training.
 - *Inner products* (`matmul`, convolutions, dense layers) accumulate in `float`, like BLAS,
-  oneDNN and ONNX Runtime. Their error grows only with √K and stays far below SGD noise.
+  oneDNN and ONNX Runtime. Their error grows only with √K and stays far below the noise of stochastic gradient descent.
 - *Large reductions* (loss and metrics over a batch or dataset, batch-norm mean/variance, Dice/IoU
-  sums over masks) accumulate in `double` (see `loss_function::mse`). Compute variance with
+  sums over masks) accumulate in `double` (see `loss_function::mean_squared_error`). Compute variance with
   Welford's algorithm, never as `E[x²] − E[x]²`.
 - Use numerically stable formulas: log-sum-exp for softmax, a fused softmax + cross-entropy, and
   a stable sigmoid.
