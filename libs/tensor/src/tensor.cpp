@@ -52,14 +52,17 @@ Tensor::Tensor(Shape shape, std::vector<Scalar> data)
     }
 }
 
-Tensor Tensor::zeros(Shape shape) { return Tensor(std::move(shape), Scalar{0}); }
+Tensor Tensor::zeros(Shape shape) {
+    return Tensor(std::move(shape), Scalar{0});
+}
 
-Tensor Tensor::ones(Shape shape) { return Tensor(std::move(shape), Scalar{1}); }
+Tensor Tensor::ones(Shape shape) {
+    return Tensor(std::move(shape), Scalar{1});
+}
 
 Index Tensor::dim(Index axis) const {
     if (axis >= rank()) {
-        throw std::out_of_range(
-            std::format("dim: axis {} out of range for rank {}", axis, rank()));
+        throw std::out_of_range(std::format("dim: axis {} out of range for rank {}", axis, rank()));
     }
     return shape_[axis];
 }
@@ -116,11 +119,21 @@ Tensor& Tensor::operator*=(Scalar s) {
     return *this;
 }
 
-Tensor operator+(Tensor lhs, const Tensor& rhs) { return lhs += rhs; }
-Tensor operator-(Tensor lhs, const Tensor& rhs) { return lhs -= rhs; }
-Tensor operator*(Tensor lhs, const Tensor& rhs) { return lhs *= rhs; }
-Tensor operator*(Tensor lhs, Scalar s) { return lhs *= s; }
-Tensor operator*(Scalar s, Tensor rhs) { return rhs *= s; }
+Tensor operator+(Tensor lhs, const Tensor& rhs) {
+    return lhs += rhs;
+}
+Tensor operator-(Tensor lhs, const Tensor& rhs) {
+    return lhs -= rhs;
+}
+Tensor operator*(Tensor lhs, const Tensor& rhs) {
+    return lhs *= rhs;
+}
+Tensor operator*(Tensor lhs, Scalar s) {
+    return lhs *= s;
+}
+Tensor operator*(Scalar s, Tensor rhs) {
+    return rhs *= s;
+}
 
 Tensor matmul(const Tensor& a, const Tensor& b) {
     require_rank(a, 2, "matmul");

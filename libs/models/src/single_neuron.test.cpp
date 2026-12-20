@@ -12,7 +12,7 @@ TEST(SingleNeuron, LearnsANoiselessLine) {
     Rng rng{42};
     const data::Dataset1D ds =
         data::make_linear(64, {.slope = 2, .intercept = 1, .noise_stddev = 0}, rng);
-    nn::Neuron neuron{-0.5F, 0.0F};
+    neural_network::Neuron neuron{-0.5F, 0.0F};
 
     const TrainResult result =
         train_single_neuron(neuron, ds, TrainConfig{.epochs = 500, .learning_rate = 0.1F});
@@ -26,7 +26,7 @@ TEST(SingleNeuron, LearnsANoiselessLine) {
 TEST(SingleNeuron, LossDecreasesEveryEpoch) {
     Rng rng{3};
     const data::Dataset1D ds = data::make_linear(32, {.noise_stddev = 0.1F}, rng);
-    nn::Neuron neuron;
+    neural_network::Neuron neuron;
 
     std::vector<Scalar> losses;
     train_single_neuron(neuron, ds, TrainConfig{.epochs = 50, .learning_rate = 0.1F},
@@ -39,7 +39,7 @@ TEST(SingleNeuron, LossDecreasesEveryEpoch) {
 }
 
 TEST(SingleNeuron, RejectsInvalidInput) {
-    nn::Neuron neuron;
+    neural_network::Neuron neuron;
     const data::Dataset1D empty;
     EXPECT_THROW(train_single_neuron(neuron, empty, {}), std::invalid_argument);
 

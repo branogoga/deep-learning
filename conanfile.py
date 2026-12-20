@@ -9,6 +9,7 @@ class DeepLearningConan(ConanFile):
     def requirements(self):
         self.requires("cli11/2.4.2")
         self.requires("nlohmann_json/3.11.3")
+        self.requires("onnx/1.20.1")  # ONNX protobuf schema + model checker, for export
         self.test_requires("gtest/1.15.0")
 
     def generate(self):

@@ -1,1 +1,1 @@
-add_subdirectory(dl)
+add_subdirectory(deep-learning)

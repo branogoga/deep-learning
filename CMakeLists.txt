@@ -24,9 +24,11 @@ endif()
 
 find_package(CLI11 REQUIRED)
 find_package(nlohmann_json REQUIRED)
+find_package(ONNX REQUIRED)
 
 if(DL_BUILD_TESTS)
     find_package(GTest REQUIRED)
+    find_package(OnnxRuntime REQUIRED) # cmake/FindOnnxRuntime.cmake, uses $ONNXRUNTIME_ROOT
     include(GoogleTest)
     enable_testing() # before any add_subdirectory that calls add_test()
 endif()

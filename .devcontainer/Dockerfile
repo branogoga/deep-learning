@@ -7,12 +7,20 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         gcc-15 g++-15 libc6-dev make \
         cmake ninja-build ccache gdb \
         clang-format clang-tidy \
-        git ca-certificates \
+        git ca-certificates curl \
         python3 python3-venv \
     && rm -rf /var/lib/apt/lists/*
 
 ENV CC=gcc-15 \
     CXX=g++-15
+
+# ONNX Runtime (official prebuilt release) - used by tests to run exported ONNX models.
+# Building it from source via Conan would take far longer than everything else combined.
+ARG ONNXRUNTIME_VERSION=1.32.0
+RUN curl -fsSL "https://github.com/microsoft/onnxruntime/releases/download/v${ONNXRUNTIME_VERSION}/onnxruntime-linux-x64-${ONNXRUNTIME_VERSION}.tgz" \
+        | tar -xz -C /opt \
+    && mv "/opt/onnxruntime-linux-x64-${ONNXRUNTIME_VERSION}" /opt/onnxruntime
+ENV ONNXRUNTIME_ROOT=/opt/onnxruntime
 
 # Conan 2 in its own virtualenv (Ubuntu forbids system-wide pip installs).
 RUN python3 -m venv /opt/conan \

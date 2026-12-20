@@ -14,8 +14,8 @@ struct TrainConfig {
 
 /// Reported after every epoch (after the optimizer step).
 struct EpochReport {
-    Index epoch;  ///< 1-based
-    Scalar loss;  ///< loss measured during this epoch's forward pass
+    Index epoch; ///< 1-based
+    Scalar loss; ///< loss measured during this epoch's forward pass
 };
 
 using EpochCallback = std::function<void(const EpochReport&)>;

@@ -2,7 +2,7 @@
 
 #include "dl/data/synthetic.hpp"
 #include "dl/models/training.hpp"
-#include "dl/nn/neuron.hpp"
+#include "dl/neural-network/neuron.hpp"
 
 namespace dl::models {
 
@@ -10,10 +10,11 @@ namespace dl::models {
 ///
 /// Each epoch: forward all samples -> MSE -> dL/dy per sample -> Neuron::backward
 /// accumulates dL/dw, dL/db -> one SGD step.
-TrainResult train_single_neuron(nn::Neuron& neuron, const data::Dataset1D& data,
+TrainResult train_single_neuron(neural_network::Neuron& neuron, const data::Dataset1D& data,
                                 const TrainConfig& config, const EpochCallback& on_epoch = {});
 
 /// Mean squared error of the neuron's predictions on the dataset.
-[[nodiscard]] Scalar evaluate_single_neuron(const nn::Neuron& neuron, const data::Dataset1D& data);
+[[nodiscard]] Scalar evaluate_single_neuron(const neural_network::Neuron& neuron,
+                                            const data::Dataset1D& data);
 
 } // namespace dl::models
