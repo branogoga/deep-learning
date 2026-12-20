@@ -11,7 +11,7 @@ namespace {
 TEST(StochasticGradientDescent, StepMovesAgainstGradient) {
     neural_network::Parameter a{1.0F, 2.0F};
     neural_network::Parameter b{-1.0F, -4.0F};
-    const std::array<neural_network::Parameter*, 2> parameters{&a, &b};
+    const std::array<neural_network::ParameterReference, 2> parameters{a, b};
 
     const StochasticGradientDescent stochastic_gradient_descent{0.1F};
     stochastic_gradient_descent.step(parameters);

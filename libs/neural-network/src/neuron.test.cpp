@@ -37,8 +37,11 @@ TEST(Neuron, BackwardAccumulatesGradients) {
 TEST(Neuron, ParametersExposeWeightAndBias) {
     Neuron neuron{2.0F, 1.0F};
     const auto parameters = neuron.parameters();
-    EXPECT_EQ(parameters[0], &neuron.weight());
-    EXPECT_EQ(parameters[1], &neuron.bias());
+    EXPECT_EQ(&parameters[0].get(), &neuron.weight());
+    EXPECT_EQ(&parameters[1].get(), &neuron.bias());
+
+    parameters[0].get().value = 5.0F; // references, not copies
+    EXPECT_FLOAT_EQ(neuron.weight().value, 5.0F);
 }
 
 // Analytic gradients from backward() must match finite differences of the full loss.

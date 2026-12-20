@@ -26,7 +26,9 @@ public:
 
     void zero_gradient() noexcept;
 
-    [[nodiscard]] std::array<Parameter*, 2> parameters() noexcept { return {&weight_, &bias_}; }
+    [[nodiscard]] std::array<ParameterReference, 2> parameters() noexcept {
+        return {weight_, bias_};
+    }
 
     [[nodiscard]] Parameter& weight() noexcept { return weight_; }
     [[nodiscard]] const Parameter& weight() const noexcept { return weight_; }

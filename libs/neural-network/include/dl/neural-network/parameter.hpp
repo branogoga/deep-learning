@@ -1,5 +1,7 @@
 #pragma once
 
+#include <functional>
+
 #include "dl/core/types.hpp"
 
 namespace dl::neural_network {
@@ -14,5 +16,10 @@ struct Parameter {
 
     void zero_gradient() noexcept { gradient = Scalar{0}; }
 };
+
+/// Non-owning, never-null handle to a Parameter owned by a layer. Layers hand these to
+/// optimizers through parameters(); unlike Parameter&, it can be stored in containers.
+/// The layer must outlive every ParameterReference to its parameters.
+using ParameterReference = std::reference_wrapper<Parameter>;
 
 } // namespace dl::neural_network

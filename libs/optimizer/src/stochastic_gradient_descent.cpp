@@ -12,9 +12,9 @@ StochasticGradientDescent::StochasticGradientDescent(Scalar learning_rate)
 }
 
 void StochasticGradientDescent::step(
-    std::span<neural_network::Parameter* const> parameters) const noexcept {
-    for (neural_network::Parameter* parameter : parameters) {
-        parameter->value -= learning_rate_ * parameter->gradient;
+    std::span<const neural_network::ParameterReference> parameters) const noexcept {
+    for (neural_network::Parameter& parameter : parameters) {
+        parameter.value -= learning_rate_ * parameter.gradient;
     }
 }
 
