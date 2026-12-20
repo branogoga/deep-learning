@@ -45,12 +45,14 @@ void run_train(const TrainOptions& options) {
     // Small random initial weight; bias starts at zero.
     neural_network::Neuron neuron{random_number_generator.uniform(-1, 1), 0};
 
-    std::cout << std::format("Single neuron  y = w*x + b\n"
-                             "  data: y = {}*x + {} + N(0, {}^2), {} samples, seed {}\n"
-                             "  init: w = {:.4f}, b = {:.4f}\n",
-                             options.specification.slope, options.specification.intercept,
-                             options.specification.noise_standard_deviation, options.samples,
-                             options.seed, neuron.weight().value, neuron.bias().value);
+    std::cout << std::format(
+        "Single neuron  y = w*x + b\n"
+        "  data: y = {}*x + {} + N(0, {}^2), x in [{}, {}), {} samples, seed {}\n"
+        "  init: w = {:.4f}, b = {:.4f}\n",
+        options.specification.slope, options.specification.intercept,
+        options.specification.noise_standard_deviation, options.specification.x_min,
+        options.specification.x_max, options.samples, options.seed, neuron.weight().value,
+        neuron.bias().value);
 
     const auto log = [&](const models::EpochReport& report) {
         if (report.epoch == 1 || report.epoch % options.log_every == 0 ||
@@ -105,6 +107,12 @@ void register_neuron_commands(CLI::App& train, CLI::App& predict, CLI::App& expo
         ->add_option("--noise", train_options->specification.noise_standard_deviation,
                      "Standard deviation of Gaussian noise on y")
         ->check(CLI::NonNegativeNumber)
+        ->capture_default_str();
+    train_command
+        ->add_option("--x-min", train_options->specification.x_min,
+                     "Smallest input x (inputs are uniform in [x-min, x-max))")
+        ->capture_default_str();
+    train_command->add_option("--x-max", train_options->specification.x_max, "Largest input x")
         ->capture_default_str();
     train_command
         ->add_option("--epochs", train_options->training.epochs, "Training epochs (full-batch)")

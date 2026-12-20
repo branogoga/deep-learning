@@ -30,6 +30,20 @@ if(DL_BUILD_TESTS)
     add_test(NAME cli.alias_dl
         COMMAND ${_dl_alias} predict neuron --model ${_neuron_model} 3.5)
 
+    # The examples from the README must learn exactly the function they were trained on.
+    function(dl_add_cli_example name expected_output)
+        add_test(NAME cli.example_${name}
+            COMMAND deep-learning train neuron --noise 0 --log-every 100000 ${ARGN})
+        set_tests_properties(cli.example_${name} PROPERTIES
+            PASS_REGULAR_EXPRESSION "${expected_output}")
+    endfunction()
+    dl_add_cli_example(constant "Learned: y = -?0\\.0000\\*x \\+ 3\\.0000"
+        --slope 0 --intercept 3 --epochs 300)
+    dl_add_cli_example(negative_slope "Learned: y = -3\\.0000\\*x \\+ 0\\.5000"
+        --slope -3 --intercept 0.5 --epochs 300)
+    dl_add_cli_example(shifted_inputs "Learned: y = (1\\.99|2\\.00)[0-9]*\\*x \\+ (0\\.99|1\\.00)"
+        --slope 2 --intercept 1 --x-min 2 --x-max 4 --learning-rate 0.05 --epochs 6000)
+
     set_tests_properties(cli.train_neuron PROPERTIES FIXTURES_SETUP neuron_model)
     set_tests_properties(cli.export_neuron PROPERTIES FIXTURES_REQUIRED neuron_model)
     # Trained on y = 2x + 1, so x = 3.5 must give ~8.

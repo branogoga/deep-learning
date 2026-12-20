@@ -40,6 +40,25 @@ build/debug/apps/deep-learning/dl predict neuron -m neuron.safetensors -- -2 0 3
 build/debug/apps/deep-learning/dl export neuron -m neuron.safetensors -o neuron.onnx
 ```
 
+### Examples: what a single neuron can learn
+
+`train neuron` generates data from `y = slope·x + intercept` (plus optional Gaussian noise) and
+fits `y = w·x + b` to it. The commands below assume `dl` is on your `PATH`, or run from
+`build/debug/apps/deep-learning/`.
+
+| Example | Command | Result |
+|---|---|---|
+| A single value (constant) | `dl train neuron --slope 0 --intercept 3 --noise 0 --epochs 300` | `y = 0.0000*x + 3.0000`: the weight goes to 0 and the value goes into the bias |
+| A line | `dl train neuron --slope 2 --intercept 1 --noise 0` | `y = 2.0000*x + 1.0000` |
+| Negative slope | `dl train neuron --slope -3 --intercept 0.5 --noise 0 --epochs 300` | `y = -3.0000*x + 0.5000` |
+| Noisy data | `dl train neuron --slope 2 --intercept 1 --noise 0.5 --samples 1000` | Close to `2x + 1`: the best fit to noisy samples (the least-squares line), not the exact line |
+| Learning rate too large | `dl train neuron --learning-rate 1.5 --epochs 30 --log-every 5` | The loss explodes: every step overshoots the minimum by more than it corrects |
+| Inputs far from zero | `dl train neuron --x-min 2 --x-max 4 --epochs 30 --log-every 10` | Diverges with the default learning rate 0.1 |
+| Same, smaller learning rate | `dl train neuron --x-min 2 --x-max 4 --learning-rate 0.05 --epochs 6000 --noise 0` | Converges, but needs about 20× more epochs. This is why inputs are normalized to around zero in practice. |
+
+Some of these examples run as CTest cases (`cli.example_*`), and the same situations are covered
+by unit tests in `libs/models/src/single_neuron.test.cpp`.
+
 ## Model files
 
 | Format | Used for | Opens in |
