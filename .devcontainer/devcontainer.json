@@ -1,0 +1,27 @@
+{
+    "name": "deep-learning",
+    "build": {
+        "dockerfile": "Dockerfile"
+    },
+    "remoteUser": "ubuntu",
+    "mounts": [
+        "source=dl-conan-cache,target=/home/ubuntu/.conan2,type=volume",
+        "source=dl-ccache,target=/home/ubuntu/.cache/ccache,type=volume"
+    ],
+    "postCreateCommand": "git config --global --add safe.directory ${containerWorkspaceFolder} && bash scripts/build.sh debug",
+    "customizations": {
+        "vscode": {
+            "extensions": [
+                "ms-vscode.cpptools",
+                "ms-vscode.cmake-tools",
+                "xaver.clang-format"
+            ],
+            "settings": {
+                "cmake.useCMakePresets": "always",
+                "cmake.configureOnOpen": false,
+                "C_Cpp.default.compileCommands": "${workspaceFolder}/build/debug/compile_commands.json",
+                "editor.formatOnSave": true
+            }
+        }
+    }
+}

@@ -1,0 +1,4 @@
+# Always check out with LF: shell scripts and the Dockerfile are executed inside a Linux container.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
