@@ -88,6 +88,15 @@ End-to-end CLI tests are defined in `apps/deep-learning/CMakeLists.txt`.
 **Rule for every new layer:** add a gradient check test (analytic `backward()` vs.
 `dl::testing::numerical_gradient`) and an overfit test on a tiny dataset.
 
+**Rule for numerical precision:** `dl::Scalar` is `float`, the industry standard for training.
+- *Inner products* (`matmul`, convolutions, dense layers) accumulate in `float`, like BLAS,
+  oneDNN and ONNX Runtime. Their error grows only with √K and stays far below SGD noise.
+- *Large reductions* (loss and metrics over a batch or dataset, batch-norm mean/variance, Dice/IoU
+  sums over masks) accumulate in `double` (see `loss_function::mse`). Compute variance with
+  Welford's algorithm, never as `E[x²] − E[x]²`.
+- Use numerically stable formulas: log-sum-exp for softmax, a fused softmax + cross-entropy, and
+  a stable sigmoid.
+
 ## Adding a stage
 
 1. Add a layer in `libs/neural-network`, a loss in `libs/loss-function` and so on, each with a `<file>.test.cpp` next to it.
