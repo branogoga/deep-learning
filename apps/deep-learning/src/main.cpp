@@ -3,7 +3,7 @@
 
 #include <CLI/CLI.hpp>
 
-#include "commands/neuron.hpp"
+#include "commands/dense.hpp"
 
 int main(int argc, char** argv) {
     CLI::App app{
@@ -17,8 +17,8 @@ int main(int argc, char** argv) {
         command->require_subcommand(1);
     }
 
-    // Each stage registers its own `train|predict|export <model>` subcommands.
-    dl::cli::register_neuron_commands(*train, *predict, *exporter);
+    // Each model registers its own `train|predict|export <model>` subcommands.
+    dl::cli::register_dense_commands(*train, *predict, *exporter);
 
     try {
         app.parse(argc, argv);

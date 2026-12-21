@@ -1,6 +1,6 @@
 add_executable(deep-learning
     src/main.cpp
-    src/commands/neuron.cpp)
+    src/commands/dense.cpp)
 
 target_include_directories(deep-learning PRIVATE src)
 target_link_libraries(deep-learning PRIVATE
@@ -16,38 +16,51 @@ add_custom_command(TARGET deep-learning POST_BUILD
     COMMENT "Linking alias dl -> deep-learning")
 
 if(DL_BUILD_TESTS)
-    # End-to-end smoke tests: train a neuron, save it, load it back, predict and export.
-    set(_neuron_model ${CMAKE_CURRENT_BINARY_DIR}/smoke_neuron.safetensors)
-    add_test(NAME cli.train_neuron
-        COMMAND deep-learning train neuron --epochs 300 --noise 0 --log-every 100
-                --output ${_neuron_model})
-    add_test(NAME cli.predict_neuron
-        COMMAND deep-learning predict neuron --model ${_neuron_model} -- -1 0 3.5)
-    add_test(NAME cli.export_neuron
-        COMMAND deep-learning export neuron --model ${_neuron_model}
-                --output ${CMAKE_CURRENT_BINARY_DIR}/smoke_neuron.onnx)
+    # End-to-end smoke tests: fit a plane, save it, load it back, predict and export.
+    set(_plane_model ${CMAKE_CURRENT_BINARY_DIR}/smoke_plane.safetensors)
+    add_test(NAME cli.train
+        COMMAND deep-learning train dense --weights 3,-2 --bias 1 --noise 0 --log-every 250
+                --output ${_plane_model})
+    add_test(NAME cli.predict
+        COMMAND deep-learning predict dense --model ${_plane_model} -- 1,2 -1,0.5)
+    add_test(NAME cli.export
+        COMMAND deep-learning export dense --model ${_plane_model}
+                --output ${CMAKE_CURRENT_BINARY_DIR}/smoke_plane.onnx)
     # The `dl` alias must behave exactly like `deep-learning`.
     add_test(NAME cli.alias_dl
-        COMMAND ${_dl_alias} predict neuron --model ${_neuron_model} 3.5)
+        COMMAND ${_dl_alias} predict dense --model ${_plane_model} 1,2)
+
+    set_tests_properties(cli.train PROPERTIES FIXTURES_SETUP plane_model)
+    set_tests_properties(cli.export PROPERTIES FIXTURES_REQUIRED plane_model)
+    # Trained on z = 3x - 2y + 1: (1, 2) -> 0 and (-1, 0.5) -> -3.
+    set_tests_properties(cli.predict PROPERTIES
+        FIXTURES_REQUIRED plane_model
+        PASS_REGULAR_EXPRESSION "x = \\(1\\.0000, 2\\.0000\\) -> y = -?0\\.0000\nx = \\(-1\\.0000, 0\\.5000\\) -> y = -3\\.0000")
+    set_tests_properties(cli.alias_dl PROPERTIES
+        FIXTURES_REQUIRED plane_model
+        PASS_REGULAR_EXPRESSION "x = \\(1\\.0000, 2\\.0000\\) -> y = -?0\\.0000")
 
     # The examples from the README must learn exactly the function they were trained on.
     function(dl_add_cli_example name expected_output)
         add_test(NAME cli.example_${name}
-            COMMAND deep-learning train neuron --noise 0 --log-every 100000 ${ARGN})
+            COMMAND deep-learning train dense --noise 0 --log-every 100000 ${ARGN})
         set_tests_properties(cli.example_${name} PROPERTIES
             PASS_REGULAR_EXPRESSION "${expected_output}")
     endfunction()
-    dl_add_cli_example(constant "Learned: y = -?0\\.0000\\*x \\+ 3\\.0000"
-        --slope 0 --intercept 3 --epochs 300)
+    # One input
+    dl_add_cli_example(constant "Learned: y = 0\\.0000\\*x \\+ 3\\.0000"
+        --weights 0 --bias 3)
     dl_add_cli_example(negative_slope "Learned: y = -3\\.0000\\*x \\+ 0\\.5000"
-        --slope -3 --intercept 0.5 --epochs 300)
+        --weights -3 --bias 0.5)
     dl_add_cli_example(shifted_inputs "Learned: y = (1\\.99|2\\.00)[0-9]*\\*x \\+ (0\\.99|1\\.00)"
-        --slope 2 --intercept 1 --x-min 2 --x-max 4 --learning-rate 0.05 --epochs 6000)
-
-    set_tests_properties(cli.train_neuron PROPERTIES FIXTURES_SETUP neuron_model)
-    set_tests_properties(cli.export_neuron PROPERTIES FIXTURES_REQUIRED neuron_model)
-    # Trained on y = 2x + 1, so x = 3.5 must give ~8.
-    set_tests_properties(cli.predict_neuron cli.alias_dl PROPERTIES
-        FIXTURES_REQUIRED neuron_model
-        PASS_REGULAR_EXPRESSION "x = 3\\.5000 -> y = (7\\.99|8\\.00)")
+        --weights 2 --bias 1 --input-min 2 --input-max 4 --learning-rate 0.05 --epochs 6000)
+    # Several inputs
+    dl_add_cli_example(plane "Learned: y = 3\\.0000\\*x1 - 2\\.0000\\*x2 \\+ 1\\.0000"
+        --weights 3,-2 --bias 1)
+    dl_add_cli_example(grayscale
+        "Learned: y = 0\\.2990\\*x1 \\+ 0\\.5870\\*x2 \\+ 0\\.1140\\*x3 \\+ 0\\.0000"
+        --weights 0.299,0.587,0.114 --bias 0 --input-min 0 --input-max 1 --standardize)
+    dl_add_cli_example(useless_input
+        "Learned: y = 1\\.0000\\*x1 \\+ 0\\.0000\\*x2 - 2\\.0000\\*x3 \\+ 0\\.5000"
+        --weights 1,0,-2 --bias 0.5)
 endif()

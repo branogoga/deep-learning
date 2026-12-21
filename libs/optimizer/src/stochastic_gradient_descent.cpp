@@ -1,6 +1,8 @@
 #include "dl/optimizer/stochastic_gradient_descent.hpp"
 
+#include <cassert>
 #include <stdexcept>
+#include <utility>
 
 namespace dl::optimizer {
 
@@ -14,7 +16,12 @@ StochasticGradientDescent::StochasticGradientDescent(Scalar learning_rate)
 void StochasticGradientDescent::step(
     std::span<const neural_network::ParameterReference> parameters) const noexcept {
     for (neural_network::Parameter& parameter : parameters) {
-        parameter.value -= learning_rate_ * parameter.gradient;
+        const auto values = parameter.value.data();
+        const auto gradients = std::as_const(parameter.gradient).data();
+        assert(values.size() == gradients.size() && "gradient must have the shape of the value");
+        for (Index i = 0; i < values.size(); ++i) {
+            values[i] -= learning_rate_ * gradients[i];
+        }
     }
 }
 

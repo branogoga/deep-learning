@@ -1,20 +1,27 @@
 #pragma once
 
+#include <algorithm>
 #include <functional>
+#include <utility>
 
 #include "dl/core/types.hpp"
+#include "dl/tensor/tensor.hpp"
 
 namespace dl::neural_network {
 
-/// A trainable value together with the gradient of the loss with respect to it.
+/// A trainable tensor together with the gradient of the loss with respect to it.
 ///
-/// Stage 1 works with scalars. When layers grow to vectors/matrices, `value` and
-/// `gradient` become Tensors and optimizers keep working on the same idea.
+/// `gradient` always has the same shape as `value`: one partial derivative per element.
+/// A dense layer's weight is [outputs, inputs]; with one input and one output that is [1, 1].
 struct Parameter {
-    Scalar value{0};
-    Scalar gradient{0};
+    Tensor value;
+    Tensor gradient;
 
-    void zero_gradient() noexcept { gradient = Scalar{0}; }
+    Parameter() = default;
+    explicit Parameter(Tensor initial_value)
+        : value(std::move(initial_value)), gradient(Tensor::zeros(value.shape())) {}
+
+    void zero_gradient() noexcept { std::ranges::fill(gradient.data(), Scalar{0}); }
 };
 
 /// Non-owning, never-null handle to a Parameter owned by a layer. Layers hand these to

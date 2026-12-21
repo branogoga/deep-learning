@@ -37,29 +37,55 @@ After the first run you can use CMake directly: `cmake --build --preset debug`, 
 
 ```sh
 build/debug/apps/deep-learning/deep-learning --help   # short alias: build/debug/apps/deep-learning/dl
-build/debug/apps/deep-learning/dl train neuron --epochs 200 --noise 0.1 --output neuron.safetensors
-build/debug/apps/deep-learning/dl predict neuron -m neuron.safetensors -- -2 0 3.5
-build/debug/apps/deep-learning/dl export neuron -m neuron.safetensors -o neuron.onnx
+build/debug/apps/deep-learning/dl train dense --weights 3,-2 --bias 1 --output plane.safetensors
+build/debug/apps/deep-learning/dl predict dense -m plane.safetensors -- 1,2 -1,0.5
+build/debug/apps/deep-learning/dl export dense -m plane.safetensors -o plane.onnx
 ```
 
-### Examples: what a single neuron can learn
+`train dense` generates samples from `y = w₁x₁ + … + wₙxₙ + b` (`--weights w1,...,wn --bias b`)
+with every input uniform in `[--input-min, --input-max)`, plus Gaussian noise (`--noise`). Then
+it fits a neuron with n inputs to them, starting from random weights. `predict dense` takes one
+sample per argument, with the inputs separated by commas. The commands below assume `dl` is on
+your `PATH`, or run from `build/debug/apps/deep-learning/`.
 
-`train neuron` generates data from `y = slope·x + intercept` (plus optional Gaussian noise) and
-fits `y = w·x + b` to it. The commands below assume `dl` is on your `PATH`, or run from
-`build/debug/apps/deep-learning/`.
+### Examples: one input (lines and constants)
+
+With a single weight, `--weights 2 --bias 1` means `y = 2x + 1`.
 
 | Example | Command | Result |
 |---|---|---|
-| A single value (constant) | `dl train neuron --slope 0 --intercept 3 --noise 0 --epochs 300` | `y = 0.0000*x + 3.0000`: the weight goes to 0 and the value goes into the bias |
-| A line | `dl train neuron --slope 2 --intercept 1 --noise 0` | `y = 2.0000*x + 1.0000` |
-| Negative slope | `dl train neuron --slope -3 --intercept 0.5 --noise 0 --epochs 300` | `y = -3.0000*x + 0.5000` |
-| Noisy data | `dl train neuron --slope 2 --intercept 1 --noise 0.5 --samples 1000` | Close to `2x + 1`: the best fit to noisy samples (the least-squares line), not the exact line |
-| Learning rate too large | `dl train neuron --learning-rate 1.5 --epochs 30 --log-every 5` | The loss explodes: every step overshoots the minimum by more than it corrects |
-| Inputs far from zero | `dl train neuron --x-min 2 --x-max 4 --epochs 30 --log-every 10` | Diverges with the default learning rate 0.1 |
-| Same, smaller learning rate | `dl train neuron --x-min 2 --x-max 4 --learning-rate 0.05 --epochs 6000 --noise 0` | Converges, but needs about 20× more epochs. This is why inputs are normalized to around zero in practice. |
+| A single value (constant) | `dl train dense --weights 0 --bias 3 --noise 0` | `y = 0.0000*x + 3.0000`: the weight goes to 0 and the value goes into the bias |
+| A line | `dl train dense --weights 2 --bias 1 --noise 0` | `y = 2.0000*x + 1.0000` |
+| Negative slope | `dl train dense --weights -3 --bias 0.5 --noise 0` | `y = -3.0000*x + 0.5000` |
+| Noisy data | `dl train dense --weights 2 --bias 1 --noise 0.5 --samples 1000` | Close to `2x + 1`: the best fit to noisy samples (the least-squares line), not the exact line |
+| Learning rate too large | `dl train dense --weights 2 --bias 1 --learning-rate 1.5 --epochs 30 --log-every 5` | The loss explodes: every step overshoots the minimum by more than it corrects |
+| Inputs far from zero | `dl train dense --weights 2 --bias 1 --input-min 2 --input-max 4 --epochs 30 --log-every 10` | Diverges with the default learning rate 0.1 |
+| Same, smaller learning rate | `dl train dense --weights 2 --bias 1 --input-min 2 --input-max 4 --learning-rate 0.05 --epochs 6000 --noise 0` | Converges, but needs about 20× more epochs |
+| Same, standardized | `dl train dense --weights 2 --bias 1 --input-min 2 --input-max 4 --noise 0 --standardize` | `y = 2.0000*x + 1.0000` in the default 500 epochs |
 
-Some of these examples run as CTest cases (`cli.example_*`), and the same situations are covered
-by unit tests in `libs/models/src/single_neuron.test.cpp`.
+### Examples: several inputs (planes and hyperplanes)
+
+With two inputs the samples are 3D points `(x₁, x₂, y)` and the neuron is a plane.
+
+| Example | Command | Result |
+|---|---|---|
+| A plane through 3D points | `dl train dense --weights 3,-2 --bias 1 --noise 0` | `y = 3.0000*x1 - 2.0000*x2 + 1.0000` |
+| Noisy 3D points | `dl train dense --weights 3,-2 --bias 1 --noise 0.3 --samples 1000` | `y = 3.0084*x1 - 1.9894*x2 + 1.0017`: close to the plane, the least-squares fit (the answer of the normal equation), not the exact plane |
+| A tilted plane through the origin | `dl train dense --weights 0,1.5 --bias 0 --noise 0` | `y = 0.0000*x1 + 1.5000*x2 + 0.0000`: x₁ doesn't matter, so its weight goes to 0 |
+| An input that doesn't matter | `dl train dense --weights 1,0,-2 --bias 0.5 --noise 0` | `y = 1.0000*x1 + 0.0000*x2 - 2.0000*x3 + 0.5000` |
+| RGB → grayscale | `dl train dense --weights 0.299,0.587,0.114 --bias 0 --input-min 0 --input-max 1 --noise 0 --epochs 5000 --lr 0.3` | `y = 0.2990*x1 + 0.5870*x2 + 0.1140*x3 + 0.0000`, but only after many epochs: inputs in [0, 1] aren't centered on zero. With the defaults (500 epochs, learning rate 0.1) it stops at `0.2964*x1 + 0.5834*x2 + 0.1126*x3 + 0.0039` |
+| Same, standardized | `dl train dense --weights 0.299,0.587,0.114 --bias 0 --input-min 0 --input-max 1 --noise 0 --standardize` | The same result in the default 500 epochs |
+| Inputs far from zero | `dl train dense --input-min 9 --input-max 11 --epochs 30 --log-every 5` | Diverges with the default learning rate 0.1 |
+| Same, standardized | `dl train dense --input-min 9 --input-max 11 --noise 0 --standardize` | `y = 3.0000*x1 - 2.0000*x2 + 1.0000` |
+| Eight inputs | `dl train dense --weights 1,-1,0.5,2,-0.25,0,3,-2 --bias -0.5 --noise 0 --epochs 1500 --lr 0.5` | All eight weights and the bias |
+
+`--standardize` trains on inputs rescaled to mean 0 and standard deviation 1, then converts the
+learned weights back, so the saved model takes the raw inputs (see
+[Feature scaling](#feature-scaling-why-one-learning-rate-doesnt-fit-all-weights)).
+
+Some of these examples run as CTest cases (`cli.example_*`). All of them, and several outputs
+at once, are covered by unit tests in
+[dense_regression.test.cpp](libs/models/src/dense_regression.test.cpp).
 
 ## Model files
 
@@ -78,14 +104,14 @@ ONNX checker, and tests run it in ONNX Runtime to compare the results with our o
 |---|---|
 | `libs/core` | `Scalar`/`Index` types, seeded `RandomNumberGenerator` (header-only) |
 | `libs/tensor` | Row-major N-d `Tensor`, elementwise ops, `matmul`, `transpose` |
-| `libs/neural-network` | `Parameter`, layers (`Neuron` so far) with hand-written `backward()` |
-| `libs/loss-function` | Loss functions and their gradients (`mean_squared_error`) |
+| `libs/neural-network` | `Parameter` (a value tensor + its gradient), layers (`Dense` so far) with hand-written `backward()` |
+| `libs/loss-function` | Loss functions and their gradients (`mean_squared_error`, for spans and tensors) |
 | `libs/optimizer` | Optimizers (`StochasticGradientDescent`) |
-| `libs/data` | Dataset generators (`make_linear`) |
+| `libs/data` | `Dataset` (inputs and targets as matrices), generator `make_linear`, feature `Standardization` |
 | `libs/serialization` | safetensors reader/writer |
 | `libs/onnx` | `ModelBuilder`: builds, checks and saves ONNX graphs (wraps protobuf) |
-| `libs/models` | Per stage: training recipe, checkpoint save/load, ONNX export |
-| `apps/deep-learning` | CLI `deep-learning` (+ symlink alias `dl`): `train` / `predict` / `export <model>`, one file per stage in `src/commands/` |
+| `libs/models` | Per model: training recipe, checkpoint save/load, ONNX export |
+| `apps/deep-learning` | CLI `deep-learning` (+ symlink alias `dl`): `train` / `predict` / `export <model>`, one file per model in `src/commands/` |
 | `libs/testing` | Test helpers, e.g. `numerical_gradient` finite-difference checker (header-only) |
 
 Each library is a CMake target `dl::<name>`, created with `dl_add_library()` in
@@ -95,7 +121,7 @@ the presets, sanitizers).
 ### Dependency graph
 
 Arrows point from a component to what it depends on. Edges already implied by another path are
-left out (e.g. `models → core` goes through `data`). Dashed boxes are third-party packages, and
+left out (e.g. `models → core` goes through `tensor`). Dashed boxes are third-party packages, and
 dotted arrows are private dependencies that don't appear in public headers.
 
 ```mermaid
@@ -132,8 +158,8 @@ flowchart TD
     serialization --> tensor
     onnx --> tensor
     tensor --> core
-    data --> core
-    loss_function --> core
+    data --> tensor
+    loss_function --> tensor
     serialization -. private .-> nlohmann_json
     onnx -. private .-> onnx_package
 
@@ -154,7 +180,7 @@ stage comes with classic textbook problems that show what it can do, and often w
 
 ```mermaid
 flowchart TD
-    s1["1 ✅ Single neuron"] --> s2["2 Dense layer"]
+    s1["1 ✅ Single neuron"] --> s2["2 🚧 Dense layer"]
     s2 --> s3["3 Logistic regression"]
     s3 --> s4["4 Multi-layer perceptron"]
     s4 --> s5["5 Training toolkit"]
@@ -182,13 +208,14 @@ flowchart TD
 - **What can go wrong:** a learning rate that's too large diverges, and inputs far from zero
   train slowly.
 
-**2. Dense layer**\
+**2. 🚧 Dense layer**\
 *Technology:* `y = W·x + b` with a weight matrix on `Tensor`, many inputs and outputs (linear
-regression).
-- **Fit a plane:** from two inputs (x₁, x₂), predict a height y = w₁x₁ + w₂x₂ + b. The same idea
-  as a line, one dimension up.
-- **Several outputs at once:** learn a linear map from 3 inputs to 2 outputs, e.g. converting
-  colors between color spaces.
+regression), whole batches as matrices, feature standardization.
+- ✅ **Fit a plane:** from two inputs (x₁, x₂), predict a height y = w₁x₁ + w₂x₂ + b. The same
+  idea as a line, one dimension up. Also hyperplanes with any number of inputs, like RGB →
+  grayscale.
+- ✅ **Several outputs at once:** learn a linear map from 3 inputs to 2 outputs, e.g. converting
+  colors between color spaces (library and tests; the CLI trains one output so far).
 - **Fit a curve with polynomials:** feed x, x², x³, … as inputs to fit a curve like `sin(2πx)`
   from a few noisy points. With too high a degree the curve passes through every training point
   but wiggles wildly in between (**overfitting**). That's what train/validation splits and L2
@@ -339,18 +366,35 @@ whether your code is right. Use data with real patterns (sine waves, seasonal se
 
 ## Theory: how a neuron learns (backpropagation)
 
-The stage 1 neuron computes $y = w x + b$. Its output feeds a loss $L$: one number saying how
+A neuron with one input computes $y = w x + b$. Its output feeds a loss $L$: one number saying how
 wrong the prediction is. Here that's the mean squared error against a target $t$. Training moves
 every parameter against the slope of the loss, so we need $\frac{\partial L}{\partial w}$ and
 $\frac{\partial L}{\partial b}$.
 
 ```mermaid
 flowchart LR
-    w --> neuron["y = w·x + b"]
-    b --> neuron
-    x --> neuron
-    neuron --> loss["L(y)"]
+    weight["weight w"] --> neuron["y = w * x + b"]
+    bias["bias b"] --> neuron
+    input["input x"] --> neuron
+    neuron --> loss["loss L(y)"]
 ```
+
+In the code this neuron is a `Dense(1, 1)` layer: its weight and bias are $1 \times 1$ and
+$1$-element tensors, and the formulas below are what
+[`Dense::backward()`](libs/neural-network/src/dense.cpp) computes when every matrix is
+$1 \times 1$.
+
+**Where one input is enough:**
+- *Sensor calibration:* turn a raw reading (ADC counts of a thermometer, load cell or pressure
+  sensor) into physical units with a gain $w$ and an offset $b$, fitted from a few reference
+  measurements.
+- *Hooke's law:* from measured forces and extensions of a spring, find its stiffness, a classic
+  physics-lab exercise.
+- *Celsius → Fahrenheit:* learn $F = 1.8\,C + 32$ from pairs of temperatures, the first lesson
+  of many deep-learning courses (e.g. Udacity's *Intro to TensorFlow for Deep Learning*).
+- *Textbook datasets:* Galton's heights of parents and children (1886, where the word
+  "regression" comes from), and the *Old Faithful* geyser, where the waiting time predicts the
+  length of the next eruption.
 
 ### Step 1: local derivatives of the neuron
 
@@ -366,7 +410,7 @@ Differentiate $y = w x + b$ with respect to each input, treating the others as c
 
 $L$ depends on $w$ only through $y$, so
 $\frac{\partial L}{\partial w} = \frac{\partial L}{\partial y} \cdot \frac{\partial y}{\partial w}$.
-The neuron doesn't know which loss follows it, so `Neuron::backward()` receives
+The neuron doesn't know which loss follows it, so `backward()` receives
 $g = \frac{\partial L}{\partial y}$ as `output_gradient` and multiplies it by the local derivatives:
 
 $$
@@ -387,10 +431,10 @@ $$
 g_i = \frac{\partial L}{\partial y_i} = \frac{2}{N}\,(y_i - t_i)
 $$
 
-This is `loss_function::mean_squared_error_gradient()`. $g > 0$ means the prediction is too
-high, and $g < 0$ means it's too low. $w$ and $b$ appear in every sample's prediction, so their
-total gradient is the **sum over all samples**. That's why `backward()` adds with `+=`, and
-`zero_gradient()` resets the sums before each step.
+This is [`loss_function::mean_squared_error_gradient()`](libs/loss-function/src/mean_squared_error.cpp).
+$g > 0$ means the prediction is too high, and $g < 0$ means it's too low. $w$ and $b$ appear in
+every sample's prediction, so their total gradient is the **sum over all samples**. That's why
+`backward()` adds to the gradients, and `zero_gradient()` resets them before each step.
 
 ### Worked example (one sample, $N = 1$)
 
@@ -404,6 +448,9 @@ Take $w = 2$, $b = 1$, $x = 3$, target $t = 5$:
 | $\partial L / \partial w$ | $g \cdot x = 4 \cdot 3$ | **12** |
 | $\partial L / \partial b$ | $g = 4$ | **4** |
 | $\partial L / \partial x$ | $g \cdot w = 4 \cdot 2$ | **8** |
+
+This exact example is the test `Dense.OneInputWorkedExample` in
+[dense.test.cpp](libs/neural-network/src/dense.test.cpp).
 
 **Numerical check**, the same idea as the gradient-check tests: with $w = 2.001$, $y = 7.003$
 and $L = 2.003^2 = 4.012009$. So $\Delta L / \Delta w \approx 0.012009 / 0.001 \approx 12.01$,
@@ -422,18 +469,287 @@ becomes the $g$ that layer receives, and it repeats the same steps. That's backp
 layer turns "gradient of my output" into "gradients of my parameters" plus "gradient of my
 input", and passes the latter backwards.
 
-### Preview: stage 2
+## Theory: several inputs
 
-With many inputs and outputs, $\mathbf{y} = W\mathbf{x} + \mathbf{b}$ with a weight matrix $W$.
-The same rules become matrix operations:
+The chapter above holds for every weight of every layer in this project. This chapter shows
+what changes when the neuron gets more inputs, and how a whole dataset is processed in one
+matrix product.
+
+### One neuron, n inputs
+
+A neuron with n inputs has one weight per input and one bias:
 
 $$
-\frac{\partial L}{\partial W} = \mathbf{g}\,\mathbf{x}^\top, \qquad
-\frac{\partial L}{\partial \mathbf{b}} = \mathbf{g}, \qquad
-\frac{\partial L}{\partial \mathbf{x}} = W^\top \mathbf{g}
+y = w_1 x_1 + w_2 x_2 + \dots + w_n x_n + b = \mathbf{w} \cdot \mathbf{x} + b
 $$
 
-## Adding a stage
+With two inputs, every sample is a 3D point $(x_1, x_2, y)$, and the neuron is a **plane**:
+$w_1$ is its slope along the $x_1$ axis, $w_2$ its slope along $x_2$, and $b$ its height above
+the origin. With n inputs it is a hyperplane in n + 1 dimensions. One input is the case n = 1.
+
+**Where several inputs are used:**
+- *Plane fitting in 3D point clouds:* find the ground in a LiDAR scan of a self-driving car, or a
+  table or bin floor under objects a robot should pick. Libraries like PCL first pick the points
+  that lie on the plane (RANSAC), then refine the plane with exactly this least-squares fit.
+- *RGB → grayscale:* the luminance $Y = 0.299R + 0.587G + 0.114B$ (ITU-R BT.601) is a neuron with
+  three inputs and no bias.
+- *Advertising → sales:* how TV, radio and newspaper budgets drive sales, the running example of
+  linear regression in *An Introduction to Statistical Learning* (James et al.).
+- *Fuel efficiency:* predict miles per gallon from cylinders, horsepower, weight and year (Auto
+  MPG dataset, used in TensorFlow's "basic regression" tutorial).
+- *House prices:* California housing, 8 features per district, in scikit-learn.
+- *Medicine:* the scikit-learn diabetes dataset predicts disease progression from age, BMI,
+  blood pressure and six blood measurements.
+- *Finance:* the Fama–French model explains a stock's return as a weighted sum of market, size
+  and value factors.
+
+**The derivatives don't change.** $y$ is linear in each weight, and $w_k$ multiplies only $x_k$,
+so the local derivatives are the one-input table, once per input:
+
+| Derivative | Value |
+|---|---|
+| $\frac{\partial y}{\partial w_k}$ | $x_k$ |
+| $\frac{\partial y}{\partial b}$ | $1$ |
+| $\frac{\partial y}{\partial x_k}$ | $w_k$ |
+
+With $g = \frac{\partial L}{\partial y}$ from the loss, the chain rule gives, for every k:
+
+$$
+\frac{\partial L}{\partial w_k} = g \cdot x_k, \qquad
+\frac{\partial L}{\partial b} = g, \qquad
+\frac{\partial L}{\partial x_k} = g \cdot w_k
+$$
+
+Each weight is updated as if it were the only one, using only its own input. A weight whose
+input is large gets a large gradient, and a weight whose input is always 0 never moves. In
+vector form: $\frac{\partial L}{\partial \mathbf{w}} = g\,\mathbf{x}$ and
+$\frac{\partial L}{\partial \mathbf{x}} = g\,\mathbf{w}$.
+
+**The weights are a row.** A single neuron has a weight **vector** $(w_1, \dots, w_n)$ and one
+bias, not a matrix. The code stores it as a matrix with a single row, shape `[1, n]`: that's
+`Dense(n, 1)`. The reason is the next chapter: with several neurons, each one adds a row.
+
+### Many samples at once: the input matrix
+
+Training evaluates the neuron on every sample. Instead of a loop, put the N samples into the
+rows of an input matrix X and their targets into a column $\mathbf{t}$:
+
+$$
+X =
+\begin{bmatrix}
+x_{11} & \cdots & x_{1n} \\
+\vdots &        & \vdots \\
+x_{N1} & \cdots & x_{Nn}
+\end{bmatrix}
+\quad \text{(row } i = \text{sample } i\text{)}, \qquad
+X \text{ is } N \times n
+$$
+
+All N predictions are then one matrix product with the weight row $W = [w_1 \cdots w_n]$:
+
+$$
+\mathbf{y} = X W^\top + b, \qquad y_i = \sum_k x_{ik} w_k + b \quad (N \times 1)
+$$
+
+$W^\top$ appears because both X and W store one thing per row: X a sample, W a neuron. Each
+prediction is a row of X times the row of W. In plane fitting, X is $N \times 2$ (N points, two
+coordinates each), W is $1 \times 2$, and $\mathbf{y}$ is the column of heights the plane
+predicts.
+
+### Gradients for a whole batch
+
+The loss gradient $\mathbf{g}$ is a column with one entry per sample. Every weight appears in
+every prediction, so its gradient is the per-sample rule $g \cdot x$ summed over samples:
+
+| Gradient | Sum over samples | Matrix form | Shape |
+|---|---|---|---|
+| $\frac{\partial L}{\partial w_k}$ | $\sum_i g_i x_{ik}$ | $\mathbf{g}^\top X$ | $1 \times n$, like W |
+| $\frac{\partial L}{\partial b}$ | $\sum_i g_i$ | sum of $\mathbf{g}$ | $1$, like b |
+| $\frac{\partial L}{\partial x_{ik}}$ | $g_i w_k$ | $\mathbf{g}\, W$ | $N \times n$, like X |
+
+A gradient always has the shape of the thing it differentiates, and only one arrangement of
+$\mathbf{g}$, X and W gives that shape, so the matrix forms are easy to rebuild from the shapes
+alone.
+
+### Worked example: a plane, two samples
+
+The data come from the plane $y = 3x_1 - 2x_2 + 1$. Start from $\mathbf{w} = (1, 1)$, $b = 0$:
+
+$$
+X = \begin{bmatrix} 1 & 2 \\ -1 & 0.5 \end{bmatrix}, \quad
+\mathbf{t} = \begin{bmatrix} 0 \\ -3 \end{bmatrix}, \quad
+W = \begin{bmatrix} 1 & 1 \end{bmatrix}, \quad b = 0
+$$
+
+| Quantity | Calculation | Value |
+|---|---|---|
+| Forward: $\mathbf{y} = XW^\top + b$ | $(1 + 2,\; -1 + 0.5)$ | $(3,\; -0.5)$ |
+| Errors $\mathbf{y} - \mathbf{t}$ | $(3 - 0,\; -0.5 + 3)$ | $(3,\; 2.5)$ |
+| Loss $L$ | $(3^2 + 2.5^2) / 2$ | 7.625 |
+| $\mathbf{g} = \frac{2}{2}(\mathbf{y} - \mathbf{t})$ | | $(3,\; 2.5)$ |
+| $\partial L / \partial w_1$ | $3 \cdot 1 + 2.5 \cdot (-1)$ | **0.5** |
+| $\partial L / \partial w_2$ | $3 \cdot 2 + 2.5 \cdot 0.5$ | **7.25** |
+| $\partial L / \partial b$ | $3 + 2.5$ | **5.5** |
+
+The two weight gradients, as one product: $\mathbf{g}^\top X = (0.5,\; 7.25)$. This example is
+the test `Dense.PlaneWorkedExample` in [dense.test.cpp](libs/neural-network/src/dense.test.cpp).
+
+One step with learning rate 0.1 gives $\mathbf{w} = (0.95,\; 0.275)$ and $b = -0.55$. The
+predictions become $(0.95,\; -1.3625)$ and the loss drops from 7.625 to about 1.79. $w_1$ hardly
+moves: both samples are too high, but $x_1$ is +1 in one and −1 in the other, so their pulls on
+$w_1$ almost cancel. Over many steps and samples, the weights settle at $(3, -2)$ and $b$ at 1.
+
+### The exact answer: the normal equation
+
+For a linear model there is a closed-form solution. Append a column of ones to X, so the bias
+becomes one more weight: $\tilde{X} = [X \;\; \mathbf{1}]$ and $\beta = (w_1, \dots, w_n, b)$.
+At the minimum the gradient is zero, $\tilde{X}^\top(\tilde{X}\beta - \mathbf{t}) = 0$, so
+
+$$
+\beta = (\tilde{X}^\top \tilde{X})^{-1} \tilde{X}^\top \mathbf{t}
+$$
+
+[dense_regression.test.cpp](libs/models/src/dense_regression.test.cpp) solves this system (in
+`double`, by Gaussian elimination) and checks that gradient descent arrives at the same weights
+on noisy data. Why not always use the formula? It exists only because the model is linear. Once
+a network has nonlinear layers there's no closed form, and gradient descent is the only option.
+It also gets expensive for many inputs: $\tilde{X}^\top \tilde{X}$ is $(n + 1) \times (n + 1)$.
+
+### Feature scaling: why one learning rate doesn't fit all weights
+
+The mean squared error of a linear model is a bowl. Its curvature along weight $w_k$ is
+$2 \cdot \text{mean}(x_k^2)$ (the Hessian is $\frac{2}{N}\tilde{X}^\top\tilde{X}$). Gradient
+descent uses one learning rate $\eta$ for every weight, and:
+- the steepest direction limits it: above $\eta = 2 / \lambda_{\max}$ (the largest curvature)
+  training diverges;
+- the flattest direction sets the speed: the error along it shrinks by a factor of
+  $1 - \eta \lambda_{\min}$ per epoch.
+
+When inputs have very different scales, or sit far from zero, the bowl is a long, narrow
+valley, and no single learning rate is both stable and fast. Inputs in $[9, 11]$ give
+$\text{mean}(x^2) \approx 100$, so the learning rate has to stay below about 0.005, while the
+bias, the only parameter whose input is 1, would like 0.5 or more. Inputs in $[0, 1]$ are
+milder, but their nonzero mean still couples the weights with the bias and slows training down.
+Real data are usually worse: in house prices, the number of rooms is around 5 while the
+population of a district is in the thousands.
+
+**Standardization** fixes this: rescale every input with the mean $\mu_k$ and standard deviation
+$\sigma_k$ of the training data, $x'_k = (x_k - \mu_k) / \sigma_k$. All inputs then have mean 0
+and standard deviation 1, the bowl is nearly round, and one learning rate suits every weight.
+
+A model trained on $x'$ expects scaled inputs. Since the layer is linear, the scaling can be
+folded back into the weights, so the saved model takes the raw inputs:
+
+$$
+y = \sum_k w'_k \frac{x_k - \mu_k}{\sigma_k} + b'
+\quad\Longrightarrow\quad
+w_k = \frac{w'_k}{\sigma_k}, \qquad b = b' - \sum_k \frac{w'_k \mu_k}{\sigma_k}
+$$
+
+That's [`data::fit_standardization()` and `data::standardize()`](libs/data/src/standardization.cpp),
+[`models::fold_standardization()`](libs/models/src/dense_regression.cpp), and the
+`--standardize` flag of `train dense`. Folding works whenever the first layer is linear,
+because standardizing is itself a linear map plus a shift. Many libraries instead save $\mu$
+and $\sigma$ next to the model as a preprocessing step.
+
+## Theory: several outputs (several neurons)
+
+So far one neuron predicts one number. Many problems need several numbers from the same inputs.
+The answer is several neurons side by side, each with its own weights, all reading the same
+inputs. That's where the weight **matrix** comes from.
+
+**Where several outputs are used:**
+- *Color space conversion:* JPEG converts every pixel from RGB to YCbCr with a $3 \times 3$
+  matrix plus an offset: three inputs, three outputs.
+- *Camera color correction:* a camera's image processor maps its sensor colors to standard
+  colors with a $3 \times 3$ color correction matrix, fitted by least squares from a photo of a
+  color chart with known patches (e.g. the 24-patch ColorChecker).
+- *Image registration:* an affine transform $x' = a x + b y + c$, $y' = d x + e y + f$ maps
+  points of one image onto another. Fitted from matching points, it's a layer with two inputs
+  and two outputs.
+- *Textbook dataset:* Linnerud (in scikit-learn) predicts three body measurements (weight, waist,
+  pulse) from three exercise results (chin-ups, sit-ups, jumps).
+- *The last layer of a classifier:* to recognize handwritten digits, the final layer has 10
+  outputs, one score per digit. With 784 pixel inputs that is a $10 \times 784$ weight matrix
+  (scores become probabilities with softmax, see the roadmap).
+
+### Stacking neurons into a weight matrix
+
+Give the layer m neurons. Neuron j computes $y_j = w_{j1} x_1 + \dots + w_{jn} x_n + b_j$. Write
+the weight rows of all neurons below each other:
+
+$$
+W =
+\begin{bmatrix}
+w_{11} & w_{12} & \cdots & w_{1n} \\
+w_{21} & w_{22} & \cdots & w_{2n} \\
+\vdots &        &        & \vdots \\
+w_{m1} & w_{m2} & \cdots & w_{mn}
+\end{bmatrix}
+\quad \text{(row } j = \text{neuron } j\text{)}, \qquad
+\mathbf{b} = \begin{bmatrix} b_1 \\ \vdots \\ b_m \end{bmatrix}
+$$
+
+For one sample (a column $\mathbf{x}$), all m outputs are one matrix-vector product,
+$\mathbf{y} = W\mathbf{x} + \mathbf{b}$. That's the `Dense` layer: weight `[outputs, inputs]`,
+bias `[outputs]`, the same layout as PyTorch's `nn.Linear` and ONNX's `Gemm`. One neuron with n
+inputs is the special case m = 1, a single row. Because even one neuron is stored this way, the
+same code, checkpoint format and ONNX export work for any number of outputs.
+
+### All samples, all neurons
+
+With the batch matrix X ($N \times n$) and the targets T ($N \times m$, one column per output),
+every prediction of every neuron is one matrix product:
+
+$$
+Y = X W^\top + \mathbf{b}, \qquad
+Y_{ij} = \sum_k X_{ik} W_{jk} + b_j \quad (N \times m)
+$$
+
+$Y_{ij}$ is "sample i times the weights of neuron j", row i of X with row j of W, and the bias
+row is added to every sample. This is [`Dense::forward()`](libs/neural-network/src/dense.cpp);
+`Dense.ForwardComputesWeightedSumPerNeuronAndSample` in
+[dense.test.cpp](libs/neural-network/src/dense.test.cpp) works through a small example.
+
+### Gradients in matrix form
+
+The loss is the mean squared error over all $N \cdot m$ entries of Y, so its gradient G has the
+shape of Y:
+
+$$
+G_{ij} = \frac{\partial L}{\partial Y_{ij}} = \frac{2}{N m}\,(Y_{ij} - T_{ij})
+$$
+
+The single-output table from the previous chapter holds for every neuron j, with column j of G
+in place of $\mathbf{g}$. Stacking the rows gives:
+
+| Gradient | Sum | Matrix form | Shape |
+|---|---|---|---|
+| $\frac{\partial L}{\partial W_{jk}}$ | $\sum_i G_{ij} X_{ik}$ | $G^\top X$ | $m \times n$, like W |
+| $\frac{\partial L}{\partial b_j}$ | $\sum_i G_{ij}$ | column sums of G | $m$, like $\mathbf{b}$ |
+| $\frac{\partial L}{\partial X_{ik}}$ | $\sum_j G_{ij} W_{jk}$ | $G W$ | $N \times n$, like X |
+
+This is [`Dense::backward()`](libs/neural-network/src/dense.cpp), and
+`Dense.GradientMatchesNumericalEstimate` checks every entry of all three against finite
+differences. For a single sample written as a column, the forms become
+$\frac{\partial L}{\partial W} = \mathbf{g}\mathbf{x}^\top$ and
+$\frac{\partial L}{\partial \mathbf{x}} = W^\top\mathbf{g}$.
+
+The input gradient is the only place where the neurons meet: every input feeds every neuron, so
+$\frac{\partial L}{\partial X_{ik}}$ sums over all of them. That is what a previous layer
+receives in a deeper network.
+
+### The outputs are independent problems, for now
+
+Row j of $G^\top X$ uses only column j of G, the errors of neuron j. So with mean squared error,
+training m outputs is the same as training m separate neurons, and the normal equation solves
+them column by column: $B = (\tilde{X}^\top \tilde{X})^{-1} \tilde{X}^\top T$.
+`DenseRegression.SeveralOutputsAreIndependentPlanes` in
+[dense_regression.test.cpp](libs/models/src/dense_regression.test.cpp) learns two planes at once
+this way. The outputs stop being independent when they share something: hidden layers that all
+outputs read from, or a softmax that makes class scores compete.
+
+## Adding a model
 
 1. Add a layer in `libs/neural-network`, a loss in `libs/loss-function` and so on, each with a `<file>.test.cpp` next to it.
 2. Add a training recipe, checkpoint save/load and ONNX export in `libs/models`, with a test

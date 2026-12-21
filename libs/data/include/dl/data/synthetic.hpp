@@ -1,31 +1,32 @@
 #pragma once
 
-#include <vector>
-
 #include "dl/core/random_number_generator.hpp"
 #include "dl/core/types.hpp"
+#include "dl/data/dataset.hpp"
+#include "dl/tensor/tensor.hpp"
 
 namespace dl::data {
 
-/// Paired scalar inputs and targets.
-struct Dataset1D {
-    std::vector<Scalar> x;
-    std::vector<Scalar> y;
-
-    [[nodiscard]] Index size() const noexcept { return x.size(); }
-};
-
-/// y = slope * x + intercept + N(0, noise_standard_deviation), with x ~ U(x_min, x_max).
+/// targets = inputs * weight^T + bias + N(0, noise_standard_deviation), with every input
+/// feature drawn independently from U(input_min, input_max).
+///
+/// weight is [outputs, inputs] and bias [outputs], the Dense layout, so a Dense layer can
+/// recover them exactly. Examples:
+///     line       y = 2x + 1                     weight [[2]]                    bias [1]
+///     constant   y = 3                          weight [[0]]                    bias [3]
+///     plane      z = 3x - 2y + 1                weight [[3, -2]]                bias [1]
+///     grayscale  y = 0.299r + 0.587g + 0.114b   weight [[0.299, 0.587, 0.114]]  bias [0]
 struct LinearSpecification {
-    Scalar slope{2};
-    Scalar intercept{1};
+    Tensor weight;
+    Tensor bias;
     Scalar noise_standard_deviation{0};
-    Scalar x_min{-1};
-    Scalar x_max{1};
+    Scalar input_min{-1};
+    Scalar input_max{1};
 };
 
-/// Throws std::invalid_argument for samples == 0, x_min >= x_max or negative noise.
-[[nodiscard]] Dataset1D make_linear(Index samples, const LinearSpecification& specification,
-                                    RandomNumberGenerator& random_number_generator);
+/// Throws std::invalid_argument for samples == 0, bad weight/bias shapes,
+/// input_min >= input_max or negative noise.
+[[nodiscard]] Dataset make_linear(Index samples, const LinearSpecification& specification,
+                                  RandomNumberGenerator& random_number_generator);
 
 } // namespace dl::data

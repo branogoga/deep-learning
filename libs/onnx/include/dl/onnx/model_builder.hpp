@@ -28,12 +28,12 @@ inline constexpr std::int64_t kDefaultOpset = 21;
 
 /// Builds an ONNX model (a graph of standard operators plus its weights) for export.
 ///
-///     ModelBuilder builder{"neuron"};
+///     ModelBuilder builder{"dense"};
 ///     builder.add_input("x", {"batch", 1});
 ///     builder.add_initializer("weight", w);
 ///     builder.add_node("Gemm", {"x", "weight", "bias"}, {"y"}, {{"transB", std::int64_t{1}}});
 ///     builder.add_output("y", {"batch", 1});
-///     builder.save("neuron.onnx");
+///     builder.save("dense.onnx");
 ///
 /// All values are float32.
 class ModelBuilder {

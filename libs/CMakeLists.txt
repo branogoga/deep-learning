@@ -8,4 +8,4 @@ add_subdirectory(optimizer)      # Optimizers
 add_subdirectory(data)           # Dataset generators and loaders
 add_subdirectory(serialization)  # safetensors checkpoints
 add_subdirectory(onnx)           # ONNX model export
-add_subdirectory(models)         # Per-stage training, checkpoints and export used by the CLI
+add_subdirectory(models)         # Per-model training, checkpoints and export used by the CLI

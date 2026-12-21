@@ -38,4 +38,27 @@ std::vector<Scalar> mean_squared_error_gradient(std::span<const Scalar> predicti
     return gradient;
 }
 
+namespace {
+
+void require_same_shape(const Tensor& predictions, const Tensor& targets) {
+    if (predictions.shape() != targets.shape()) {
+        throw std::invalid_argument(
+            std::format("mean_squared_error: shape mismatch (predictions={}, targets={})",
+                        to_string(predictions.shape()), to_string(targets.shape())));
+    }
+}
+
+} // namespace
+
+Scalar mean_squared_error(const Tensor& predictions, const Tensor& targets) {
+    require_same_shape(predictions, targets);
+    return mean_squared_error(predictions.data(), targets.data());
+}
+
+Tensor mean_squared_error_gradient(const Tensor& predictions, const Tensor& targets) {
+    require_same_shape(predictions, targets);
+    return Tensor(predictions.shape(),
+                  mean_squared_error_gradient(predictions.data(), targets.data()));
+}
+
 } // namespace dl::loss_function

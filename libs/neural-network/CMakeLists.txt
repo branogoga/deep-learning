@@ -1,4 +1,4 @@
 dl_add_library(neural-network
-    SOURCES src/neuron.cpp
+    SOURCES src/dense.cpp
     DEPS dl::core dl::tensor
     TEST_DEPS dl::loss-function) # gradient checks measure a real loss
