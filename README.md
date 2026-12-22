@@ -1,8 +1,8 @@
 # deep-learning
 
 Neural networks from scratch in C++23, built up step by step: from a single neuron through MLPs and
-CNNs to U-Net, with branches into sequence models, transformers, generative models and
-reinforcement learning.
+CNNs to U-Net, with branches into sequence models, transformers, generative models,
+reinforcement learning, audio and speech, and identity recognition.
 Toolchain: Ubuntu 26.04 · GCC 15 · CMake 4 + Ninja · Conan 2 · GoogleTest, all inside a Docker dev container.
 
 ## Getting started
@@ -175,8 +175,9 @@ End-to-end CLI tests are defined in `apps/deep-learning/CMakeLists.txt`.
 ## Roadmap
 
 The goal is to cover deep learning broadly: a **core track** from a single neuron to U-Net,
-then four **branches** (sequences, language, generative models, reinforcement learning). Each
-stage comes with classic textbook problems that show what it can do, and often what it cannot.
+then six **branches** (recurrent networks, transformers, generative models, reinforcement
+learning, audio and speech, identity and metric learning). Each stage comes with classic
+textbook problems that show what it can do, and often what it cannot.
 
 ```mermaid
 flowchart TD
@@ -189,10 +190,12 @@ flowchart TD
     s7 --> s8["8 Autoencoders"]
     s8 --> s9["9 U-Net"]
 
-    s6 --> a["A Sequences<br/>RNN, LSTM"]
-    a --> b["B Language<br/>embeddings, attention, transformers"]
+    s6 --> a["A Recurrent networks<br/>RNN, LSTM"]
+    s6 --> b["B Transformers<br/>embeddings, attention, GPT, ViT"]
     s9 --> c["C Generative models<br/>VAE, GAN, diffusion"]
     s5 --> d["D Reinforcement learning<br/>Q-learning, DQN, policy gradients"]
+    s7 --> e["E Audio and speech<br/>spectrograms, CTC, keyword spotting"]
+    s7 --> f["F Identity and metric learning<br/>Siamese networks, triplet loss, face embeddings"]
 ```
 
 ### Core track
@@ -307,7 +310,7 @@ Dice loss.
 
 ### Branches
 
-**A. Sequences** (after 6)\
+**A. Recurrent networks** (after 6)\
 *Technology:* recurrent networks (RNN, LSTM, GRU), backpropagation through time, gradient
 clipping.
 - **Forecast a time series:** predict the next values of the sine wave and of the airline
@@ -316,15 +319,33 @@ clipping.
 - **Generate text character by character:** train on Shakespeare's plays (tiny Shakespeare,
   about 1 MB of text) to predict the next character, then let it write new "Shakespeare".
 
-**B. Language** (after A)\
-*Technology:* word embeddings, attention, transformers.
+**B. Transformers** (after 6, independent of A)\
+*Technology:* token embeddings, positional encoding, (multi-head) self-attention
+`softmax(Q·Kᵀ/√d)·V`, layer normalization, residual connections, encoder–decoder. Most of the
+weights are ordinary dense layers; attention is the new idea: each token decides at run time
+which other tokens to combine.
 - **Learn word meanings from text (word2vec):** represent each word as a vector so that similar
-  words end up close together, and analogies like "king − man + woman ≈ queen" emerge.
+  words end up close together, and analogies like "king − man + woman ≈ queen" emerge. These
+  embeddings are the input layer of every transformer.
+- **Algorithmic toys:** reverse or sort a sequence of digits, add two multi-digit numbers. They
+  train in minutes on a CPU, and their attention patterns are easy to read: when reversing, the
+  last output looks at the first input.
+- **Translate a date format:** "March 3, 2021" → "2021-03-03", in many written forms. A small
+  sequence-to-sequence task for an encoder and a decoder connected by cross-attention, the
+  design of the original machine-translation transformer.
 - **Decide whether a review is positive or negative:** sentiment classification of 50,000 IMDB
-  movie reviews.
-- **A small GPT:** a character-level transformer trained on tiny Shakespeare. The same task as
-  in branch A, solved with attention instead of recurrence, the architecture behind today's
-  language models.
+  movie reviews with a transformer encoder.
+- **A small GPT:** a character-level decoder-only transformer (about 1–10 million weights)
+  trained on tiny Shakespeare to predict the next character, then sampled to write new text. If
+  branch A is done, compare: the same task, solved with attention instead of recurrence. This is
+  the architecture behind today's language models.
+- **Vision Transformer (ViT) on MNIST:** cut each digit into 7×7 patches, treat the patches as
+  tokens, and compare accuracy and size with the CNN from stage 7.
+- **Recover a formula from data (symbolic regression):** pretrain on many random formulas and
+  their sampled points, then read the points of a new function and write its formula token by
+  token.
+- **Look inside:** visualize the attention maps, which tokens attend to which, for all of the
+  above.
 
 **C. Generative models** (after 9)\
 *Technology:* variational autoencoders, generative adversarial networks, diffusion models.
@@ -347,6 +368,48 @@ policy gradients.
   as long as possible. A neural network (DQN) replaces the table; the physics is simulated in C++.
 - **Learn the policy directly:** solve CartPole again with policy gradients (REINFORCE, then
   actor-critic). Playing Atari games from screen pixels is a stretch goal.
+
+**E. Audio and speech** (after 7, ideally after B)\
+*Technology:* short-time Fourier transform and mel spectrograms (sound as an image), CNNs on
+spectrograms, the CTC loss for sequences without known alignment, Griffin–Lim phase
+reconstruction.
+- **Recognize spoken digits:** classify recordings of "zero" … "nine" (Free Spoken Digit
+  Dataset, 3,000 clips, the "MNIST of audio") with a CNN on mel spectrograms.
+- **Wake-word detection:** spot one of 35 short commands like "yes", "stop" or "left" in
+  one-second clips (Google Speech Commands, about 100,000 clips), the task behind "Hey Siri"
+  and "OK Google".
+- **Recognize a sequence of spoken digits:** read out a phone number from audio (concatenated
+  digit clips) with the CTC loss, which trains on audio–transcript pairs without knowing which
+  millisecond belongs to which digit. The core idea of speech recognizers like DeepSpeech;
+  today's Whisper is a transformer from branch B on the same spectrograms.
+- **Who is speaking?** Identify the speaker of a digit clip from their voice, a bridge to
+  branch F (speaker embeddings, x-vectors).
+- **Toy speech synthesis:** generate the spectrogram of a spoken digit, then turn it into sound
+  with Griffin–Lim. Real systems replace that last step with a neural vocoder (WaveNet,
+  HiFi-GAN) and need far more data and compute.
+
+**F. Identity and metric learning** (after 7)\
+*Technology:* embeddings trained so that the same identity lands close and different identities
+far apart (Siamese networks, contrastive and triplet loss), nearest-neighbor search, and
+verification metrics: false accept and false reject rates, ROC curves, choosing a threshold.
+- **Same or different?** A Siamese network that decides whether two MNIST digits show the same
+  number, by comparing their embeddings instead of classifying each one.
+- **Recognize a character after seeing it once (one-shot learning):** Omniglot, 1,623
+  handwritten characters from 50 alphabets with 20 examples each. A new character needs one
+  example and no retraining, the reason face recognition uses embeddings instead of one output
+  per person.
+- **Recognize faces, the classic way (Eigenfaces):** PCA on the AT&T/ORL faces (40 people, 10
+  photos each), the 1991 method, related to the autoencoders of stage 8.
+- **Recognize faces with a CNN:** train face embeddings with triplet loss (the FaceNet idea) on
+  the same faces, then verify ("is this the same person?") and identify ("who is this?"), and
+  plot how the threshold trades false accepts against false rejects.
+- **Fingerprints:** mostly theory. The classic pipeline (ridge enhancement, minutiae
+  extraction, geometric matching, as in NIST's NBIS) needs no neural network; neural networks
+  add enhancement of poor prints, fixed-length embeddings for fast search, and detection of
+  fake fingers. Good public fingerprint data is scarce or restricted.
+
+Biometric data is sensitive personal data (a special category under GDPR): this branch uses
+only public research datasets and never collects new data.
 
 **A note on stock prices:** they're a popular time-series example but a poor one for learning.
 Markets are close to a random walk, so "tomorrow ≈ today" is hard to beat, and you can't tell
