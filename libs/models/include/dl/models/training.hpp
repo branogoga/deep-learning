@@ -10,12 +10,19 @@ namespace dl::models {
 struct TrainingConfiguration {
     Index epochs{200};
     Scalar learning_rate{0.1F};
+    /// L2 regularization (ridge, weight decay): training minimizes
+    ///     loss + l2_regularization * (sum of squared weights)
+    /// so every weight gets 2 * l2_regularization * w added to its gradient. Biases are not
+    /// penalized: shifting all targets by a constant should not cost anything.
+    Scalar l2_regularization{0};
 };
 
 /// Reported after every epoch (after the optimizer step).
 struct EpochReport {
     Index epoch; ///< 1-based
-    Scalar loss; ///< loss measured during this epoch's forward pass
+    /// The recipe's loss on this epoch's forward pass (mean squared error for regression), without
+    /// the regularization term, so it stays comparable across regularization strengths.
+    Scalar loss;
 };
 
 using EpochCallback = std::function<void(const EpochReport&)>;

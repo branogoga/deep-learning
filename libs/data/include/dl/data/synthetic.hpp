@@ -29,4 +29,20 @@ struct LinearSpecification {
 [[nodiscard]] Dataset make_linear(Index samples, const LinearSpecification& specification,
                                   RandomNumberGenerator& random_number_generator);
 
+/// targets = sin(2 pi x) + N(0, noise_standard_deviation): the curve-fitting example of Bishop,
+/// "Pattern Recognition and Machine Learning", section 1.1.
+struct SineSpecification {
+    Scalar noise_standard_deviation{0.3F};
+    Scalar input_min{0};
+    Scalar input_max{1};
+    /// true: x evenly spaced from input_min to input_max (both included), as in Bishop's
+    /// training set. false: x drawn from U(input_min, input_max), for test sets.
+    bool evenly_spaced{false};
+};
+
+/// Inputs [samples, 1], targets [samples, 1].
+/// Throws std::invalid_argument for samples == 0, input_min >= input_max or negative noise.
+[[nodiscard]] Dataset make_sine(Index samples, const SineSpecification& specification,
+                                RandomNumberGenerator& random_number_generator);
+
 } // namespace dl::data

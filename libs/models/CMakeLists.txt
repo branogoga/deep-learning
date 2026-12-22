@@ -3,5 +3,7 @@ dl_add_library(models
         src/checkpoint.cpp
         src/dense_regression.cpp
         src/dense_io.cpp
+        src/least_squares.cpp
+        src/polynomial_regression.cpp
     DEPS dl::core dl::neural-network dl::loss-function dl::optimizer dl::data dl::serialization dl::onnx
     TEST_DEPS onnxruntime::onnxruntime) # runs exported ONNX models to verify them

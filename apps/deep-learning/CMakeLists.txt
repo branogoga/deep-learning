@@ -1,10 +1,13 @@
 add_executable(deep-learning
     src/main.cpp
-    src/commands/dense.cpp)
+    src/commands/dense.cpp
+    src/commands/polynomial.cpp
+    src/commands/polynomial_figures.cpp)
 
 target_include_directories(deep-learning PRIVATE src)
 target_link_libraries(deep-learning PRIVATE
     dl::models
+    dl::plot
     CLI11::CLI11
     dl::project_options)
 
@@ -39,6 +42,17 @@ if(DL_BUILD_TESTS)
     set_tests_properties(cli.alias_dl PROPERTIES
         FIXTURES_REQUIRED plane_model
         PASS_REGULAR_EXPRESSION "x = \\(1\\.0000, 2\\.0000\\) -> y = -?0\\.0000")
+
+    # Bishop's polynomial fit: degree 9 passes all 10 training points (training RMS 0).
+    add_test(NAME cli.train_polynomial
+        COMMAND deep-learning train polynomial --basis legendre)
+    set_tests_properties(cli.train_polynomial PROPERTIES
+        PASS_REGULAR_EXPRESSION " 9 +0\\.0000 ")
+    # The README figures can be regenerated (here into the build tree, not into docs/).
+    add_test(NAME cli.figures
+        COMMAND deep-learning figures --output-directory ${CMAKE_CURRENT_BINARY_DIR}/figures)
+    set_tests_properties(cli.figures PROPERTIES
+        PASS_REGULAR_EXPRESSION "polynomial_errors\\.svg")
 
     # The examples from the README must learn exactly the function they were trained on.
     function(dl_add_cli_example name expected_output)

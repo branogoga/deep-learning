@@ -87,6 +87,91 @@ Some of these examples run as CTest cases (`cli.example_*`). All of them, and se
 at once, are covered by unit tests in
 [dense_regression.test.cpp](libs/models/src/dense_regression.test.cpp).
 
+### Examples: fitting a curve with polynomials (Bishop's sine)
+
+The classic example from Bishop, *Pattern Recognition and Machine Learning*, §1.1: 10 points
+evenly spaced in [0, 1], with targets `t = sin(2πx) + noise` (Gaussian, standard deviation 0.3).
+Fit polynomials of degree M = 0, 1, 3 and 9, then judge every fit on 100 fresh random points
+from the same source. The polynomial is a `Dense` layer fed with the features φ₁(x), …, φ_M(x)
+(see [the theory](#theory-fitting-curves-with-polynomial-features)).
+
+```sh
+dl train polynomial                      # degrees 0,1,3,9, power basis, exact solver
+dl train polynomial --basis legendre     # same fits, different weights
+dl train polynomial --degrees 9 --l2 1e-4
+dl train polynomial --degrees 3,9 --samples 100
+dl train polynomial --degrees 9 --samples 100 --solver gradient --basis chebyshev --lr 0.2
+dl figures -o docs/images                # regenerates every figure in this section
+```
+
+| Degree M | Training RMS | Test RMS | Largest \|weight\|: power | Legendre | Chebyshev |
+|---|---|---|---|---|---|
+| 0 | 0.6623 | 0.7838 | – (only a bias) | – | – |
+| 1 | 0.3704 | 0.5605 | 0.86 | 0.86 | 0.86 |
+| 3 | 0.1871 | **0.4223** | 2.0 | 1.05 | 0.82 |
+| 9 | **0.0000** | 0.6639 | 173 | 1.42 | 1.32 |
+
+M = 0 and M = 1 **underfit**: a constant and a line can't follow the sine, not even through
+their own training points. M = 3 is close to the truth. M = 9 has 10 parameters for 10 points,
+so it passes through every point exactly (training error 0), but it **overfits**: between and
+beyond the points it swings far from the sine, and its test error is worse than the line's. All three
+bases give exactly the same curves and errors; only the weights differ (see
+[Legendre and Chebyshev](#orthogonal-polynomials-legendre-and-chebyshev)).
+
+| M = 0 | M = 1 |
+|---|---|
+| ![Degree 0: a horizontal line](docs/images/polynomial_fit_degree_0.svg) | ![Degree 1: a falling line](docs/images/polynomial_fit_degree_1.svg) |
+| **M = 3** | **M = 9** |
+| ![Degree 3: close to the sine](docs/images/polynomial_fit_degree_3.svg) | ![Degree 9: through every point, wild at the ends](docs/images/polynomial_fit_degree_9.svg) |
+
+Training error keeps falling as the degree grows. Test error falls, flattens, then rises again:
+the gap between the two curves is overfitting.
+
+![Training and test RMS error against the degree](docs/images/polynomial_errors.svg)
+
+Two ways to tame degree 9. **More data:** the same degree 9 on 15 and 100 points. With 100
+points its test RMS is 0.329, as good as degree 3 and at the noise level 0.3: no fit can predict
+the noise.
+
+| N = 15 | N = 100 |
+|---|---|
+| ![Degree 9 on 15 points](docs/images/polynomial_more_data_15.svg) | ![Degree 9 on 100 points](docs/images/polynomial_more_data_100.svg) |
+
+**L2 regularization** (`--l2 λ`): penalize large weights. Too little and the curve wiggles
+(λ = 0), too much and it flattens into underfitting (λ = 0.1, test RMS 0.55); in between it
+follows the sine (λ = 10⁻⁴, test RMS 0.40, largest weight 3.9 instead of 173).
+
+![Degree 9 with L2 regularization 0, 0.0001 and 0.1](docs/images/polynomial_regularization.svg)
+
+| Command | Training RMS | Test RMS |
+|---|---|---|
+| `dl train polynomial --degrees 9` | 0.0000 | 0.6639 |
+| `dl train polynomial --degrees 9 --l2 1e-4` | 0.0739 | 0.3952 |
+| `dl train polynomial --degrees 9 --l2 0.1` | 0.3387 | 0.5545 |
+| `dl train polynomial --degrees 9 --samples 15` | 0.1247 | 0.4290 |
+| `dl train polynomial --degrees 9 --samples 100` | 0.3142 | 0.3287 |
+
+**The basis matters for gradient descent.** The table above uses the exact normal equation
+(`--solver normal`, the default). With `--solver gradient` (degree 9, 100 points, learning
+rate 0.2), the orthogonal bases reach the exact minimum within a few hundred epochs, while the
+powers u, u², … are still far from it after 5000:
+
+![Training MSE above its minimum per epoch, for each basis](docs/images/gradient_descent_by_basis.svg)
+
+| `--solver gradient --samples 100 --degrees 9 --lr 0.2 --epochs 2000` | Training RMS | Test RMS |
+|---|---|---|
+| `--basis power` | 0.3217 | 0.3300 |
+| `--basis legendre` | 0.3142 | 0.3287 |
+| `--basis chebyshev` | 0.3142 | 0.3287 |
+| exact (`--solver normal`), any basis | 0.3142 | 0.3287 |
+
+The table is checked by the CTest case `cli.train_polynomial`, and the behaviors (degree 9
+interpolates but generalizes worse than degree 3, training error never grows with the degree,
+equal fits in every basis, L2 and more data help, orthogonal bases converge faster) by
+[polynomial_regression.test.cpp](libs/models/src/polynomial_regression.test.cpp). The features
+are tested in [polynomial_features.test.cpp](libs/data/src/polynomial_features.test.cpp), the
+exact solver in [least_squares.test.cpp](libs/models/src/least_squares.test.cpp).
+
 ## Model files
 
 | Format | Used for | Opens in |
@@ -107,11 +192,12 @@ ONNX checker, and tests run it in ONNX Runtime to compare the results with our o
 | `libs/neural-network` | `Parameter` (a value tensor + its gradient), layers (`Dense` so far) with hand-written `backward()` |
 | `libs/loss-function` | Loss functions and their gradients (`mean_squared_error`, for spans and tensors) |
 | `libs/optimizer` | Optimizers (`StochasticGradientDescent`) |
-| `libs/data` | `Dataset` (inputs and targets as matrices), generator `make_linear`, feature `Standardization` |
+| `libs/data` | `Dataset` (inputs and targets as matrices), generators `make_linear` and `make_sine`, feature `Standardization`, `PolynomialFeatures` (power, Legendre, Chebyshev) |
 | `libs/serialization` | safetensors reader/writer |
 | `libs/onnx` | `ModelBuilder`: builds, checks and saves ONNX graphs (wraps protobuf) |
-| `libs/models` | Per model: training recipe, checkpoint save/load, ONNX export |
-| `apps/deep-learning` | CLI `deep-learning` (+ symlink alias `dl`): `train` / `predict` / `export <model>`, one file per model in `src/commands/` |
+| `libs/models` | Per model: training recipe, checkpoint save/load, ONNX export; the exact least-squares solver and polynomial regression |
+| `libs/plot` | SVG line and scatter charts, used by `dl figures` for the images in `docs/images/` |
+| `apps/deep-learning` | CLI `deep-learning` (+ symlink alias `dl`): `train` / `predict` / `export <model>`, one file per model in `src/commands/`; `figures` |
 | `libs/testing` | Test helpers, e.g. `numerical_gradient` finite-difference checker (header-only) |
 
 Each library is a CMake target `dl::<name>`, created with `dl_add_library()` in
@@ -136,6 +222,7 @@ flowchart TD
         data["data"]
         serialization["serialization"]
         onnx["onnx"]
+        plot["plot"]
         tensor["tensor"]
         core["core"]
     end
@@ -148,6 +235,7 @@ flowchart TD
 
     app --> models
     app --> cli11
+    app --> plot
     models --> optimizer
     models --> loss_function
     models --> data
@@ -158,6 +246,7 @@ flowchart TD
     serialization --> tensor
     onnx --> tensor
     tensor --> core
+    plot --> core
     data --> tensor
     loss_function --> tensor
     serialization -. private .-> nlohmann_json
@@ -221,10 +310,10 @@ regression), whole batches as matrices, feature standardization.
   grayscale.
 - ✅ **Several outputs at once:** learn a linear map from 3 inputs to 2 outputs, e.g. converting
   colors between color spaces (library and tests; the CLI trains one output so far).
-- **Fit a curve with polynomials:** feed x, x², x³, … as inputs to fit a curve like `sin(2πx)`
-  from a few noisy points. With too high a degree the curve passes through every training point
-  but wiggles wildly in between (**overfitting**). That's what train/validation splits and L2
-  regularization are for.
+- ✅ **Fit a curve with polynomials:** feed x, x², x³, … (or Legendre and Chebyshev
+  polynomials) as inputs to fit a curve like `sin(2πx)` from a few noisy points. With too high
+  a degree the curve passes through every training point but wiggles wildly in between
+  (**overfitting**). That's what train/validation splits and L2 regularization are for.
 - **Predict house prices:** from features of a district (median income, rooms per house, age,
   location), predict the median house price (California housing dataset, 20,640 districts).
   Features have very different scales, which shows why inputs must be normalized.
@@ -707,9 +796,9 @@ $$
 \beta = (\tilde{X}^\top \tilde{X})^{-1} \tilde{X}^\top \mathbf{t}
 $$
 
-[dense_regression.test.cpp](libs/models/src/dense_regression.test.cpp) solves this system (in
-`double`, by Gaussian elimination) and checks that gradient descent arrives at the same weights
-on noisy data. Why not always use the formula? It exists only because the model is linear. Once
+`fit_least_squares` in [least_squares.cpp](libs/models/src/least_squares.cpp) solves this system
+(in `double`, by Gaussian elimination), and its tests check that gradient descent arrives at the
+same weights on noisy data. Why not always use the formula? It exists only because the model is linear. Once
 a network has nonlinear layers there's no closed form, and gradient descent is the only option.
 It also gets expensive for many inputs: $\tilde{X}^\top \tilde{X}$ is $(n + 1) \times (n + 1)$.
 
@@ -846,6 +935,343 @@ them column by column: $B = (\tilde{X}^\top \tilde{X})^{-1} \tilde{X}^\top T$.
 [dense_regression.test.cpp](libs/models/src/dense_regression.test.cpp) learns two planes at once
 this way. The outputs stop being independent when they share something: hidden layers that all
 outputs read from, or a softmax that makes class scores compete.
+
+## Theory: fitting curves with polynomial features
+
+A `Dense` layer can only draw lines, planes and hyperplanes. To fit a curve like `sin(2πx)`
+with it, don't change the layer: change what it sees. Example:
+[Bishop's sine](#examples-fitting-a-curve-with-polynomials-bishops-sine).
+
+### Linear in the weights, not in x
+
+Compute fixed functions of the input first, the **features** (or basis functions)
+$\phi_1(x), \dots, \phi_M(x)$, and feed them to the layer as if they were M separate inputs:
+
+$$
+y(x) = w_1 \phi_1(x) + w_2 \phi_2(x) + \dots + w_M \phi_M(x) + b
+$$
+
+With $\phi_j(x) = x^j$ this is a polynomial of degree M. The curve is nonlinear in x, but y is
+still linear in the weights, and that's all training cares about. The input matrix X becomes the
+**design matrix** Φ, with $\Phi_{ij} = \phi_j(x_i)$, and everything from
+[several inputs](#theory-several-inputs) applies unchanged: the gradient is $\Phi^\top g$ and
+the [normal equation](#the-exact-answer-the-normal-equation) gives the exact answer.
+`PolynomialFeatures::expand` in
+[polynomial_features.cpp](libs/data/src/polynomial_features.cpp) turns a column of x into Φ,
+and `PolynomialModel` in [polynomial_regression.hpp](libs/models/include/dl/models/polynomial_regression.hpp)
+chains it with a `Dense(M, 1)`.
+
+Two details:
+- The constant $\phi_0 = 1$ is left out: the bias already plays that role. Degree 0 is then a
+  `Dense` layer with no inputs at all, $y = b$, which learns the mean of the targets.
+- Every basis is evaluated on $u = \frac{2x - x_{min} - x_{max}}{x_{max} - x_{min}} \in [-1, 1]$,
+  not on x itself. It's the same idea as
+  [feature scaling](#feature-scaling-why-one-learning-rate-doesnt-fit-all-weights), and it
+  matters a lot (see [conditioning](#why-the-basis-matters-conditioning)).
+
+Other fixed features work the same way: $\sin(kx)$ and $\cos(kx)$ (Fourier), Gaussian bumps
+$e^{-(x - c_j)^2 / 2s^2}$ around chosen centers (radial basis functions), splines. Their limits
+are discussed [at the end](#limits-of-fixed-features).
+
+### Underfitting and overfitting
+
+The degree M sets the **capacity** of the model: how wiggly a curve it can draw.
+- **Underfitting:** the model is too simple for the data. M = 0 (a constant) and M = 1 (a line)
+  can't follow a sine, so their error is large on the training points *and* on new points.
+- **Overfitting:** the model is flexible enough to fit the noise. M = 9 has 10 parameters
+  (9 weights and a bias) for 10 points, so it can pass through every one of them, noise
+  included. Training error 0, yet between the points the curve swings far from the sine, and on
+  new points it does worse than a line.
+- In between, M = 3 captures the shape without chasing the noise.
+
+The warning sign of overfitting is the gap between training and test error, and very large
+weights that cancel each other out (173 for the power basis at M = 9, against 2 at M = 3).
+
+### Training, validation and test error
+
+Errors are reported as the root mean squared error $E_{RMS} = \sqrt{\frac{1}{N}\sum_i (y_i - t_i)^2}$:
+it's in the units of t, and it doesn't depend on N, so data sets of different sizes compare
+directly. Training error alone can't detect overfitting: it only ever falls as M grows,
+because a degree-M polynomial can always copy the best degree-(M − 1) one by setting its last
+weight to 0. So the data is split:
+- **training set:** the weights are fitted on it;
+- **validation set:** used to choose what training can't, the **hyper-parameters** (M, λ,
+  learning rate, number of epochs), by picking the values with the lowest validation error;
+- **test set:** touched once, at the very end, for an honest estimate of the error on new data.
+  Once it's used to make choices, it becomes a second validation set and its error is too
+  optimistic.
+
+With little data, **k-fold cross-validation** reuses it: split into k parts, train on k − 1
+and validate on the remaining one, k times, and average. The sine example keeps it short: it
+uses one held-out set of 100 points and calls it "test", but because we look at its curve to
+pick M, in a real project it would be the validation set.
+
+### Bias and variance
+
+Imagine repeating the experiment many times, each time with a new set of 10 noisy points. The
+expected squared error at a point x splits into three parts:
+
+$$
+\mathbb{E}\big[(y(x) - t)^2\big] = \underbrace{\big(\mathbb{E}[y(x)] - h(x)\big)^2}_{\text{bias}^2}
++ \underbrace{\mathbb{E}\big[(y(x) - \mathbb{E}[y(x)])^2\big]}_{\text{variance}}
++ \underbrace{\sigma^2}_{\text{noise}}
+$$
+
+where $h(x) = \sin(2\pi x)$ is the truth and σ the noise level.
+- **Bias:** how far the *average* fit is from the truth. High for M = 0 or 1: even averaged over
+  many data sets, a line is not a sine.
+- **Variance:** how much the fit changes from one data set to the next. High for M = 9 on 10
+  points: every new draw of noise gives a completely different wiggle.
+- **Noise:** σ² can't be beaten by any model. Here σ = 0.3, so no test RMS can go much below 0.3.
+
+Raising M trades bias for variance. The best M is where their sum is smallest, and it depends
+on N.
+
+### More data
+
+Variance shrinks as N grows: with many points the noise averages out, and there are no longer
+enough parameters to pass through every point. With N = 100, the same degree 9 has a test RMS
+of 0.329, as good as degree 3 and at the noise level. A rough rule: the more parameters, the
+more data you need. Collecting data is often impossible or expensive, which is why
+regularization exists.
+
+### What regularization means
+
+**Regularization** is anything that keeps a model from fitting the noise. The word comes from
+mathematics: a problem is *regular* (well-posed) when it has exactly one solution and that
+solution changes only a little when the data change a little. Fitting degree 9 to 10 points
+fails the second condition: the curve can pass through every point, so it follows whatever
+noise was drawn, and slightly different noise gives a completely different curve with weights
+in the hundreds. With more parameters than points it fails the first one too: infinitely many
+curves pass through all the points exactly.
+
+Least squares answers its question perfectly, but the question, "fit these points as closely as
+possible", doesn't tell noise from signal. Regularizing changes the question so it has one
+stable answer, usually by adding a preference for *simple* models. The training error gets
+worse, by design: we give up fitting the training points perfectly to fit new points better.
+
+### L2 regularization (ridge regression, weight decay)
+
+How to say "simple" in numbers? An overfitted polynomial is a sum of huge terms that almost
+cancel (+173·u⁹, −160·u⁷, …), and the cancellation is what makes it wiggle between the points.
+A smooth curve like the sine needs only small weights. So add a second term to the loss that
+charges for the size of the weights:
+
+$$
+E = \frac{1}{N}\sum_{i=1}^{N} (y_i - t_i)^2 + \lambda \sum_{j=1}^{M} w_j^2
+$$
+
+The first term says "fit the points", the second "keep the weights small", and λ ≥ 0 is the
+exchange rate between them. Passing exactly through a noisy point needs large weights, which
+are now expensive; following the general trend is cheap. Degree 9 on Bishop's 10 points:
+
+| λ | Training RMS | Test RMS | Largest \|weight\| | |
+|---|---|---|---|---|
+| 0 | 0.0000 | 0.6639 | 173 | fits the noise (overfitting) |
+| 10⁻⁴ | 0.0739 | 0.3952 | 3.9 | follows the sine |
+| 0.1 | 0.3387 | 0.5545 | 0.77 | too stiff (underfitting again) |
+
+λ = 0 is plain least squares, and a large λ pushes every weight towards 0 and the model towards
+a constant. The bias is not penalized: moving the whole curve up or down doesn't make it wiggle,
+so it shouldn't cost anything.
+
+An equivalent view: minimizing $\text{MSE} + \lambda \lVert w \rVert^2$ gives the same answer as
+minimizing the MSE alone *subject to* $\lVert w \rVert \le c$, for some radius c that shrinks
+as λ grows. The weights may only live inside a ball around 0, and the best fit is where the
+MSE's elliptical contours first touch that ball.
+
+**Gradient descent:** the penalty adds $2\lambda w_j$ to each weight's gradient, so one step is
+
+$$
+w \leftarrow w - \eta\,(\nabla_w \text{MSE} + 2\lambda w) = (1 - 2\eta\lambda)\,w - \eta\,\nabla_w \text{MSE}
+$$
+
+Every step first shrinks the weights by a constant factor, hence the name **weight decay**.
+Think of a spring pulling every weight back towards 0: a weight stays large only if the data
+keep pushing it there. Noise pushes in random directions that average out, the signal pushes
+consistently, so the weights that only served the noise decay away. This is the `l2_regularization` of `TrainingConfiguration` in
+[training.hpp](libs/models/include/dl/models/training.hpp).
+
+**Exact solution:** setting the gradient to zero adds λ to the diagonal of the normal equation,
+scaled by N because the MSE is a mean (by N·m for m outputs, since the MSE averages over all
+N·m numbers):
+
+$$
+\beta = (\tilde{\Phi}^\top \tilde{\Phi} + N\lambda D)^{-1}\, \tilde{\Phi}^\top \mathbf{t},
+\qquad D = \mathrm{diag}(1, \dots, 1, 0)
+$$
+
+The 0 in D is the unpenalized bias. Adding a positive diagonal also makes the matrix
+invertible even when $\tilde{\Phi}^\top \tilde{\Phi}$ is not (more features than points,
+duplicate columns). `fit_least_squares` in [least_squares.cpp](libs/models/src/least_squares.cpp)
+implements it, and [least_squares.test.cpp](libs/models/src/least_squares.test.cpp) checks that
+gradient descent reaches the same weights for several λ.
+
+λ is a hyper-parameter, chosen on the validation set. Its effect depends on the features: it
+penalizes the weights, and a weight of 1 on $u^9$ means something different from a weight of
+1 on $P_9(u)$. So the same λ gives different fits in different bases, unlike plain least
+squares.
+
+**Why squares?** Nothing forces this exact formula; L2 is popular because it's convenient. The
+gradient is just $2\lambda w$, the exact solution still exists, and it has a clean
+probabilistic meaning: least squares is the most likely fit if the noise is Gaussian, and
+adding $\lambda \lVert w \rVert^2$ makes it the most likely fit if, before seeing any data, we
+also believed the weights to be Gaussian around 0, i.e. small weights more likely than large
+ones (the *maximum a posteriori* estimate, Bishop §1.2.5). A different belief gives a
+different penalty.
+
+### Other ways to regularize
+
+Other penalty terms:
+- **L1** (lasso), $\lambda \sum_j |w_j|$: pushes weights to exactly 0, switching useless
+  features off, so the model is **sparse**. In the constraint view the ball becomes a diamond,
+  and the MSE contours usually touch it at a corner, where some weights are 0. No closed form.
+  Its Bayesian prior is the Laplace distribution, sharply peaked at 0.
+- **Elastic net:** L1 + L2 together, sparse but stable when features are correlated.
+- **Smoothness penalty**, $\lambda \int y''(x)^2 \, dx$: penalizes curvature directly, which is
+  closer to "don't wiggle" than "small weights". That's how smoothing splines work.
+- **Hard limit:** keep $\lVert w \rVert \le c$ instead of adding a penalty (max-norm, used with
+  dropout).
+
+Why penalize the weights when what we dislike is the wiggle? For a deep network "wiggliness" is
+hard to measure, while the sum of squared weights is cheap to compute and to differentiate. Small
+weights are a cheap stand-in for a simple function.
+
+Many regularizers don't add a term to the loss at all, and in deep learning they matter even
+more:
+- **A smaller model:** a lower degree, fewer neurons or layers. Capacity is the bluntest knob.
+- **More data**, or **data augmentation**: flipped, shifted or noisy copies of images count as
+  new samples. N = 100 fixes degree 9 completely in the sine example.
+- **Early stopping:** stop training when the validation error starts to rise. Gradient descent
+  fits the broad shape first and the noise last, so stopping early is a lot like L2.
+- **Dropout:** randomly switch neurons off during training, so no single neuron can memorize
+  details (roadmap stage 5).
+- **Noise injection:** add noise to the inputs or weights during training; for a linear model,
+  input noise is mathematically equivalent to L2.
+
+Which ones and how strong is decided the same way as λ: on the validation set.
+
+### Orthogonal polynomials: Legendre and Chebyshev
+
+Any basis of polynomials up to degree M spans the same curves, so it gives the same exact fit.
+But the powers $u^n$ are a bad basis: on [-1, 1], $u^7$ and $u^9$ look almost the same (left
+figure), so the columns of Φ are nearly parallel. Orthogonal polynomials fix this by making
+the basis functions as different from each other as possible.
+
+| Powers | Legendre | Chebyshev |
+|---|---|---|
+| ![Powers u^n for n = 0..5](docs/images/basis_power.svg) | ![Legendre polynomials P_n for n = 0..5](docs/images/basis_legendre.svg) | ![Chebyshev polynomials T_n for n = 0..5](docs/images/basis_chebyshev.svg) |
+
+Think of functions on [-1, 1] as vectors, with a dot product that sums (integrates) their
+product over the interval, optionally with a weight function w(u):
+
+$$
+\langle f, g \rangle = \int_{-1}^{1} f(u)\, g(u)\, w(u)\, du
+$$
+
+A family $p_0, p_1, \dots$ is **orthogonal** when $\langle p_m, p_n \rangle = 0$ for m ≠ n.
+Apply Gram–Schmidt to $1, u, u^2, \dots$: with w(u) = 1 you get the Legendre polynomials, with
+$w(u) = 1/\sqrt{1 - u^2}$ the Chebyshev polynomials. Both can be computed with a three-term
+recurrence, which is what `basis_values` does: no powers, no cancellation.
+
+**Legendre** $P_n$:
+
+$$
+P_0 = 1, \quad P_1 = u, \quad (n + 1)\,P_{n+1} = (2n + 1)\,u\,P_n - n\,P_{n-1}
+$$
+
+$$
+P_2 = \tfrac{1}{2}(3u^2 - 1), \quad P_3 = \tfrac{1}{2}(5u^3 - 3u), \qquad
+\int_{-1}^{1} P_m P_n \, du = \frac{2}{2n + 1}\,\delta_{mn}, \qquad P_n(1) = 1
+$$
+
+Orthogonal with the plain, uniform weight, so they match evenly spread data like ours. Used in
+physics (the multipole expansion of gravitational and electric potentials, angular parts of
+atomic orbitals), in Gauss–Legendre quadrature (the standard way to integrate numerically),
+and in spectral methods for differential equations.
+
+**Chebyshev** $T_n$ (first kind), defined by $T_n(\cos\theta) = \cos(n\theta)$:
+
+$$
+T_0 = 1, \quad T_1 = u, \quad T_{n+1} = 2u\,T_n - T_{n-1}, \qquad
+T_2 = 2u^2 - 1, \quad T_3 = 4u^3 - 3u
+$$
+
+A cosine in disguise: substitute $u = \cos\theta$ and $T_n$ becomes $\cos(n\theta)$, so it
+stays between −1 and 1 and touches ±1 exactly n + 1 times, equally high everywhere (figure).
+Two consequences:
+- **Minimax:** among all polynomials of degree n with leading coefficient 1, $2^{1-n}T_n$ has
+  the smallest maximum on [-1, 1]. Truncated Chebyshev series are therefore almost the best
+  possible polynomial approximation of a smooth function in the worst-case sense. That's how
+  Chebfun computes with functions, the usual starting point for the approximations inside math
+  libraries, and the idea behind Chebyshev filters in signal processing.
+- **Chebyshev nodes** $u_k = \cos\frac{(2k + 1)\pi}{2n}$, the zeros of $T_n$, cluster towards
+  the ends of the interval. Interpolating at them avoids **Runge's phenomenon**, the wild
+  oscillations near the ends when a high-degree polynomial is forced through evenly spaced
+  points (exactly what M = 9 does in the sine example). The $T_n$ are also exactly orthogonal
+  as a *sum* over these nodes, checked in
+  [polynomial_features.test.cpp](libs/data/src/polynomial_features.test.cpp).
+
+### Why the basis matters: conditioning
+
+How "nearly parallel" the features are is measured by the **condition number** of
+$\Phi^\top\Phi$: its largest eigenvalue divided by its smallest. For a basis including the
+constant, with points spread evenly (the integrals of $\phi_i\phi_j$ over the interval):
+
+| Degree | Powers of x on [0, 1] | Powers of u on [-1, 1] | Legendre | Chebyshev |
+|---|---|---|---|---|
+| 3 | 1.6 · 10⁴ | 68 | 7.0 | 5.9 |
+| 5 | 1.5 · 10⁷ | 1.9 · 10³ | 11 | 8.4 |
+| 9 | **1.6 · 10¹³** | 1.7 · 10⁶ | **19** | 13.5 |
+
+(Powers of x on [0, 1] give the famous Hilbert matrix. Legendre gives the diagonal matrix
+with entries 2/(2n + 1), so its condition number is exactly 2n + 1. Chebyshev is orthogonal for
+its own weight, not for the uniform one, but nearly so.)
+
+It matters for both solvers:
+- **Normal equation:** a condition number of 10^k costs about k significant digits. A `float`
+  has about 7, a `double` about 16. Raw powers of x at degree 9 would leave a `double`
+  solution with 3 correct digits and a `float` one with none, which is why `fit_least_squares`
+  solves in `double` and why the features are evaluated on u.
+- **Gradient descent:** the learning rate must be small enough for the steepest direction
+  (largest eigenvalue), and progress along the flattest direction (smallest eigenvalue) is then
+  slower by the condition number. With 10⁶ the power basis practically stops, while Legendre and
+  Chebyshev converge in a few hundred epochs (figure in the example). It's the same story as
+  [feature scaling](#feature-scaling-why-one-learning-rate-doesnt-fit-all-weights), one level
+  up: standardization fixes the scale of each feature, orthogonality also removes the
+  correlation between them.
+
+What orthogonal polynomials do **not** fix is overfitting: they span the same space, so M = 9
+on 10 points interpolates the noise in every basis. Better numerics, same statistics. Only
+more data, a lower degree or regularization help there.
+
+### Why not Hermite, Laguerre or Fourier?
+
+Other classic families exist, and they fit other problems:
+- **Hermite** $H_n$: orthogonal on (−∞, ∞) with weight $e^{-u^2}$. Natural when the input is
+  Gaussian-distributed (polynomial chaos for uncertainty propagation, the quantum harmonic
+  oscillator). Our x lives on a bounded interval.
+- **Laguerre** $L_n$: orthogonal on [0, ∞) with weight $e^{-u}$. For quantities with exponential
+  decay (radial functions of the hydrogen atom). Same reason.
+- **Fourier** $\sin(2\pi k x)$, $\cos(2\pi k x)$: here the first feature would be the answer
+  itself, and the model would recover the truth with a single weight, which hides everything
+  this example is about. For periodic signals Fourier features are exactly right: audio (the
+  audio branch), positional encodings in transformers and in NeRF.
+- **Splines and radial basis functions** are *local*: each feature affects only part of the
+  interval, so a change in one place doesn't make the curve swing elsewhere (Bishop §3.1).
+
+### Limits of fixed features
+
+- **You choose the features.** If the truth isn't well approximated by them, no amount of
+  training helps: a polynomial can't be periodic, can't have a vertical asymptote, and outside
+  the training interval it shoots off to ±∞ (extrapolation fails, even for M = 3).
+- **The number of features explodes with the number of inputs.** All monomials up to degree M
+  in d inputs are $\binom{d + M}{M} - 1$ features: 9 for one input at degree 9, but 308,504 for
+  a 28 × 28 image (d = 784) at degree 2 alone.
+- **The next step is to learn the features** instead of fixing them: put a layer with a
+  nonlinear activation in front of the output layer and train both. That's the
+  [multi-layer perceptron](#roadmap) (roadmap stage 4), and it's how a network fits a sine
+  without being told what a sine or a polynomial is.
 
 ## Adding a model
 

@@ -34,6 +34,9 @@ TrainResult train_dense_regression(neural_network::Dense& layer, const data::Dat
     if (configuration.epochs == 0) {
         throw std::invalid_argument("train_dense_regression: epochs must be > 0");
     }
+    if (configuration.l2_regularization < Scalar{0}) {
+        throw std::invalid_argument("train_dense_regression: l2_regularization must be >= 0");
+    }
 
     const optimizer::StochasticGradientDescent stochastic_gradient_descent{
         configuration.learning_rate};
@@ -48,6 +51,11 @@ TrainResult train_dense_regression(neural_network::Dense& layer, const data::Dat
         layer.zero_gradient();
         layer.backward(data.inputs,
                        loss_function::mean_squared_error_gradient(predictions, data.targets));
+        if (configuration.l2_regularization > Scalar{0}) {
+            // d/dw of l2 * w^2 is 2 * l2 * w (weights only, not the bias).
+            layer.weight().gradient +=
+                (Scalar{2} * configuration.l2_regularization) * layer.weight().value;
+        }
 
         // Update
         stochastic_gradient_descent.step(layer.parameters());

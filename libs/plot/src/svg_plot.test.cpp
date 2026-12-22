@@ -1,0 +1,102 @@
+#include "dl/plot/svg_plot.hpp"
+
+#include <cmath>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <limits>
+#include <stdexcept>
+#include <string>
+
+#include <gtest/gtest.h>
+
+namespace dl::plot {
+namespace {
+
+std::size_t count(const std::string& text, const std::string& pattern) {
+    std::size_t found = 0;
+    for (std::size_t position = text.find(pattern); position != std::string::npos;
+         position = text.find(pattern, position + 1)) {
+        ++found;
+    }
+    return found;
+}
+
+Figure two_series() {
+    return Figure{.title = "Fit <degree 3>",
+                  .x_axis = {.label = "x"},
+                  .y_axis = {.label = "y"},
+                  .series = {{.label = "training points",
+                              .x = {0.0, 0.5, 1.0},
+                              .y = {0.0, 1.0, 0.0},
+                              .style = SeriesStyle::points},
+                             {.label = "fit", .x = {0.0, 0.5, 1.0}, .y = {0.1, 0.9, 0.1}}}};
+}
+
+TEST(SvgPlot, RendersAStandaloneDocument) {
+    const std::string svg = render_svg(two_series());
+    EXPECT_TRUE(svg.starts_with("<svg xmlns=\"http://www.w3.org/2000/svg\""));
+    EXPECT_TRUE(svg.ends_with("</svg>\n"));
+    EXPECT_EQ(count(svg, "<polyline"), 1U);
+    EXPECT_EQ(count(svg, "<circle"), 3U + 1U); // three points plus the legend swatch
+    EXPECT_NE(svg.find("Fit &lt;degree 3&gt;"), std::string::npos) << "title must be escaped";
+    EXPECT_NE(svg.find(">training points<"), std::string::npos) << "legend for two series";
+}
+
+TEST(SvgPlot, OneSeriesHasNoLegend) {
+    Figure figure = two_series();
+    figure.series.pop_back();
+    const std::string svg = render_svg(figure);
+    EXPECT_EQ(svg.find(">training points<"), std::string::npos);
+}
+
+TEST(SvgPlot, LinearTicksAreRoundNumbers) {
+    Figure figure = two_series();
+    figure.y_axis.min = -1.5;
+    figure.y_axis.max = 1.5;
+    const std::string svg = render_svg(figure);
+    for (const char* label : {">-1.5<", ">-1.0<", ">-0.5<", ">0<", ">0.5<", ">1.0<", ">1.5<"}) {
+        EXPECT_NE(svg.find(label), std::string::npos) << label;
+    }
+}
+
+TEST(SvgPlot, LogarithmicAxisSkipsNonPositiveValues) {
+    Figure figure{.x_axis = {.label = "epoch"},
+                  .y_axis = {.label = "loss", .logarithmic = true},
+                  .series = {{.label = "loss", .x = {1, 2, 3, 4}, .y = {1.0, 0.01, 0.0, 0.0001}}}};
+    const std::string svg = render_svg(figure);
+    EXPECT_NE(svg.find(">10⁻⁴<"), std::string::npos);
+    EXPECT_NE(svg.find(">1<"), std::string::npos);
+    // The zero breaks the line into two pieces: [1, 0.01] and [0.0001] (too short to draw).
+    EXPECT_EQ(count(svg, "<polyline"), 1U);
+}
+
+TEST(SvgPlot, NonFiniteValuesBreakTheLine) {
+    Figure figure{.x_axis = {.label = "x"},
+                  .y_axis = {.label = "y"},
+                  .series = {{.label = "y",
+                              .x = {0, 1, 2, 3, 4},
+                              .y = {0, 1, std::numeric_limits<double>::quiet_NaN(), 3, 4}}}};
+    EXPECT_EQ(count(render_svg(figure), "<polyline"), 2U);
+}
+
+TEST(SvgPlot, RejectsBadInput) {
+    Figure mismatched = two_series();
+    mismatched.series[0].y.pop_back();
+    EXPECT_THROW((void)render_svg(mismatched), std::invalid_argument);
+
+    const Figure empty{.x_axis = {.label = "x"}, .y_axis = {.label = "y"}};
+    EXPECT_THROW((void)render_svg(empty), std::invalid_argument);
+}
+
+TEST(SvgPlot, SavesToFile) {
+    const auto path = std::filesystem::path(::testing::TempDir()) / "dl_plot_test.svg";
+    save_svg(path, two_series());
+    std::ifstream file(path);
+    const std::string content{std::istreambuf_iterator<char>(file), {}};
+    EXPECT_EQ(content, render_svg(two_series()));
+    std::filesystem::remove(path);
+}
+
+} // namespace
+} // namespace dl::plot

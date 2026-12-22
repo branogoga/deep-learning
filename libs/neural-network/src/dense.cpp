@@ -11,10 +11,10 @@ Dense::Dense(Index inputs, Index outputs) : Dense(Tensor({outputs, inputs}), Ten
 
 Dense::Dense(Tensor weight, Tensor bias) : weight_{std::move(weight)}, bias_{std::move(bias)} {
     const Tensor::Shape& weight_shape = weight_.value.shape();
-    if (weight_shape.size() != 2 || weight_shape[0] == 0 || weight_shape[1] == 0) {
-        throw std::invalid_argument(
-            std::format("Dense: weight must be a non-empty [outputs, inputs] matrix, got {}",
-                        to_string(weight_shape)));
+    if (weight_shape.size() != 2 || weight_shape[0] == 0) {
+        throw std::invalid_argument(std::format(
+            "Dense: weight must be an [outputs, inputs] matrix with outputs > 0, got {}",
+            to_string(weight_shape)));
     }
     if (bias_.value.shape() != Tensor::Shape{weight_shape[0]}) {
         throw std::invalid_argument(
@@ -25,6 +25,9 @@ Dense::Dense(Tensor weight, Tensor bias) : weight_{std::move(weight)}, bias_{std
 
 Dense Dense::random(Index inputs, Index outputs, RandomNumberGenerator& random_number_generator) {
     Dense layer(inputs, outputs);
+    if (inputs == 0) {
+        return layer;
+    }
     const Scalar limit = Scalar{1} / std::sqrt(static_cast<Scalar>(inputs));
     for (Scalar& weight : layer.weight_.value.data()) {
         weight = random_number_generator.uniform(-limit, limit);

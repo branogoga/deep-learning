@@ -174,7 +174,7 @@ TEST(Dense, RandomInitializationIsBoundedAndSeeded) {
 TEST(Dense, RejectsBadShapes) {
     EXPECT_THROW(Dense(Tensor({2, 3}), Tensor({3})), std::invalid_argument); // bias != outputs
     EXPECT_THROW(Dense(Tensor({6}), Tensor({6})), std::invalid_argument);    // weight not 2-D
-    EXPECT_THROW(Dense(0, 1), std::invalid_argument);
+    EXPECT_THROW(Dense(1, 0), std::invalid_argument);                        // no outputs
 
     Dense layer(3, 2);
     EXPECT_THROW((void)layer.forward(Tensor({4, 2})), std::invalid_argument); // wrong features

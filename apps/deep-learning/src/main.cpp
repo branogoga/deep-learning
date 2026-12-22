@@ -4,6 +4,8 @@
 #include <CLI/CLI.hpp>
 
 #include "commands/dense.hpp"
+#include "commands/polynomial.hpp"
+#include "commands/polynomial_figures.hpp"
 
 int main(int argc, char** argv) {
     CLI::App app{
@@ -19,6 +21,8 @@ int main(int argc, char** argv) {
 
     // Each model registers its own `train|predict|export <model>` subcommands.
     dl::cli::register_dense_commands(*train, *predict, *exporter);
+    dl::cli::register_polynomial_commands(*train);
+    dl::cli::register_figures_command(app);
 
     try {
         app.parse(argc, argv);

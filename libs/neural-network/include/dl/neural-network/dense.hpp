@@ -30,7 +30,8 @@ public:
     /// deeper networks need random initialization (see random()).
     Dense(Index inputs, Index outputs);
 
-    /// Throws std::invalid_argument unless weight is [outputs, inputs] and bias [outputs].
+    /// Throws std::invalid_argument unless weight is [outputs, inputs] and bias [outputs], with
+    /// outputs > 0. Zero inputs is allowed: the layer is then a constant, y = b.
     Dense(Tensor weight, Tensor bias);
 
     /// Weights drawn from U(-1/sqrt(inputs), 1/sqrt(inputs)), biases zero.
