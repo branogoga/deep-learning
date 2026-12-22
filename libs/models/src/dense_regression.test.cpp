@@ -1,16 +1,15 @@
 #include "dl/models/dense_regression.hpp"
 
-#include <cmath>
 #include <ostream>
 #include <stdexcept>
 #include <string>
-#include <utility>
 #include <vector>
 
 #include <gtest/gtest.h>
 
 #include "dl/core/random_number_generator.hpp"
 #include "dl/data/synthetic.hpp"
+#include "dl/models/least_squares.hpp"
 
 namespace dl::models {
 namespace {
@@ -210,59 +209,6 @@ TEST(DenseRegression, SeveralOutputsAreIndependentPlanes) {
 
 // --- Noisy data: gradient descent must reach the least squares solution --------------------
 
-/// Solves A * x = b for a small dense system by Gaussian elimination with partial pivoting.
-std::vector<double> solve(std::vector<std::vector<double>> a, std::vector<double> b) {
-    const std::size_t n = b.size();
-    for (std::size_t column = 0; column < n; ++column) {
-        std::size_t pivot = column;
-        for (std::size_t row = column + 1; row < n; ++row) {
-            if (std::abs(a[row][column]) > std::abs(a[pivot][column])) {
-                pivot = row;
-            }
-        }
-        std::swap(a[column], a[pivot]);
-        std::swap(b[column], b[pivot]);
-        for (std::size_t row = column + 1; row < n; ++row) {
-            const double factor = a[row][column] / a[column][column];
-            for (std::size_t k = column; k < n; ++k) {
-                a[row][k] -= factor * a[column][k];
-            }
-            b[row] -= factor * b[column];
-        }
-    }
-    std::vector<double> x(n);
-    for (std::size_t row = n; row-- > 0;) {
-        double sum = b[row];
-        for (std::size_t k = row + 1; k < n; ++k) {
-            sum -= a[row][k] * x[k];
-        }
-        x[row] = sum / a[row][row];
-    }
-    return x;
-}
-
-/// Normal equation (X~^T X~) beta = X~^T t, where X~ is X with a column of ones appended,
-/// so beta = (w_1 ... w_n, b). Computed in double, independently of the training code.
-std::vector<double> least_squares(const data::Dataset& dataset) {
-    const Index features = dataset.features();
-    const Index unknowns = features + 1;
-    const auto augmented = [&](Index sample, Index column) {
-        return column < features ? static_cast<double>(dataset.inputs(sample, column)) : 1.0;
-    };
-    std::vector<std::vector<double>> normal_matrix(unknowns, std::vector<double>(unknowns, 0.0));
-    std::vector<double> right_hand_side(unknowns, 0.0);
-    for (Index sample = 0; sample < dataset.size(); ++sample) {
-        for (Index row = 0; row < unknowns; ++row) {
-            for (Index column = 0; column < unknowns; ++column) {
-                normal_matrix[row][column] += augmented(sample, row) * augmented(sample, column);
-            }
-            right_hand_side[row] +=
-                augmented(sample, row) * static_cast<double>(dataset.targets(sample, 0));
-        }
-    }
-    return solve(std::move(normal_matrix), std::move(right_hand_side));
-}
-
 TEST(DenseRegression, NoisyPlaneConvergesToNormalEquationSolution) {
     RandomNumberGenerator random_number_generator{13};
     const data::LinearSpecification specification{.weight = Tensor({1, 2}, {3.0F, -2.0F}),
@@ -273,13 +219,14 @@ TEST(DenseRegression, NoisyPlaneConvergesToNormalEquationSolution) {
     Dense layer(2, 1);
     (void)train_dense_regression(layer, dataset, {.epochs = 2000, .learning_rate = 0.5F});
 
-    const std::vector<double> beta = least_squares(dataset);
-    EXPECT_NEAR(layer.weight().value[0], beta[0], 1e-3);
-    EXPECT_NEAR(layer.weight().value[1], beta[1], 1e-3);
-    EXPECT_NEAR(layer.bias().value[0], beta[2], 1e-3);
+    // The normal equation, solved exactly in double (see least_squares.test.cpp).
+    const Dense exact = fit_least_squares(dataset);
+    EXPECT_NEAR(layer.weight().value[0], exact.weight().value[0], 1e-3);
+    EXPECT_NEAR(layer.weight().value[1], exact.weight().value[1], 1e-3);
+    EXPECT_NEAR(layer.bias().value[0], exact.bias().value[0], 1e-3);
     // Noise moves the best fit away from the generating plane, but not far.
-    EXPECT_NEAR(beta[0], 3.0, 0.2);
-    EXPECT_NEAR(beta[1], -2.0, 0.2);
+    EXPECT_NEAR(exact.weight().value[0], 3.0, 0.2);
+    EXPECT_NEAR(exact.weight().value[1], -2.0, 0.2);
 }
 
 // --- Feature scaling ---------------------------------------------------------------------

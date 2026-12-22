@@ -1011,11 +1011,11 @@ pick M, in a real project it would be the validation set.
 Imagine repeating the experiment many times, each time with a new set of 10 noisy points. The
 expected squared error at a point x splits into three parts:
 
-$$
+```math
 \mathbb{E}\big[(y(x) - t)^2\big] = \underbrace{\big(\mathbb{E}[y(x)] - h(x)\big)^2}_{\text{bias}^2}
 + \underbrace{\mathbb{E}\big[(y(x) - \mathbb{E}[y(x)])^2\big]}_{\text{variance}}
 + \underbrace{\sigma^2}_{\text{noise}}
-$$
+```
 
 where $h(x) = \sin(2\pi x)$ is the truth and σ the noise level.
 - **Bias:** how far the *average* fit is from the truth. High for M = 0 or 1: even averaged over
