@@ -2,7 +2,7 @@
 
 Neural networks from scratch in C++23, built up step by step: from a single neuron through MLPs and
 CNNs to U-Net, with branches into sequence models, transformers, generative models,
-reinforcement learning, audio and speech, and identity recognition.
+reinforcement learning, audio and speech, identity recognition, and GPU acceleration.
 Toolchain: Ubuntu 26.04 · GCC 15 · CMake 4 + Ninja · Conan 2 · GoogleTest, all inside a Docker dev container.
 
 ## Getting started
@@ -175,9 +175,10 @@ End-to-end CLI tests are defined in `apps/deep-learning/CMakeLists.txt`.
 ## Roadmap
 
 The goal is to cover deep learning broadly: a **core track** from a single neuron to U-Net,
-then six **branches** (recurrent networks, transformers, generative models, reinforcement
-learning, audio and speech, identity and metric learning). Each stage comes with classic
-textbook problems that show what it can do, and often what it cannot.
+then seven **branches** (recurrent networks, transformers, generative models, reinforcement
+learning, audio and speech, identity and metric learning, compute backends for CPU and GPU).
+Each stage comes with classic textbook problems that show what it can do, and often what it
+cannot.
 
 ```mermaid
 flowchart TD
@@ -196,6 +197,7 @@ flowchart TD
     s5 --> d["D Reinforcement learning<br/>Q-learning, DQN, policy gradients"]
     s7 --> e["E Audio and speech<br/>spectrograms, CTC, keyword spotting"]
     s7 --> f["F Identity and metric learning<br/>Siamese networks, triplet loss, face embeddings"]
+    s6 --> g["G Compute backends<br/>CPU, CUDA, Vulkan"]
 ```
 
 ### Core track
@@ -278,8 +280,8 @@ define their forward pass; gradients are computed automatically.
   stage 1–5 results exactly.
 
 **7. Convolutional networks (CNN)**\
-*Technology:* `Conv2d` (im2col + `matmul`), pooling, and a faster `matmul` backend (OpenMP or
-BLAS).
+*Technology:* `Conv2d` (im2col + `matmul`), pooling, and a faster CPU `matmul` (OpenMP or
+BLAS), the baseline for the GPU backends of branch G.
 - **Handwritten digit recognition with a CNN (LeNet-5):** MNIST again, now with convolutions.
   About 99% accuracy with fewer weights than the MLP, because the same small filters (edges,
   strokes) are reused across the whole image.
@@ -410,6 +412,39 @@ verification metrics: false accept and false reject rates, ROC curves, choosing 
 
 Biometric data is sensitive personal data (a special category under GDPR): this branch uses
 only public research datasets and never collects new data.
+
+**G. Compute backends: CPU, CUDA, Vulkan** (after 6)\
+*Technology:* one abstract compute interface with several interchangeable implementations,
+device memory and transfers, GPU kernels, profiling. The same design as PyTorch's dispatcher,
+ONNX Runtime's execution providers and the CPU, CUDA, Metal and Vulkan backends of `ggml`
+(llama.cpp).
+- **The interface:** a `Backend` (or `Device`) that owns memory (allocate, free, copy between
+  host and device) and implements every operation autograd needs: elementwise arithmetic,
+  reductions, `matmul`, softmax, convolution. A `Tensor` records which backend holds its data,
+  and layers call the interface, never a specific implementation.
+- **CPU reference backend:** today's plain loops, kept as the ground truth. Every other backend
+  is tested against it, within a tolerance rather than bit for bit, because parallel sums add
+  in a different order.
+- **Fast CPU backend:** the same interface with OpenMP threads, SIMD and a BLAS `matmul`, the
+  baseline the GPUs have to beat.
+- **CUDA backend (NVIDIA):** our own kernels in steps: elementwise, then reductions, then
+  `matmul` from naive to tiled in shared memory, compared with cuBLAS; convolution compared
+  with cuDNN. Optional at build time (`DL_ENABLE_CUDA`), so the CPU build works everywhere.
+- **Vulkan backend (any GPU):** the same operations as compute shaders compiled to SPIR-V. It
+  runs on NVIDIA, AMD and Intel GPUs, including integrated graphics, so the discrete and the
+  integrated GPU of one notebook can be compared.
+- **Detection and choice:** `dl devices` lists each backend's devices (name, memory, compute
+  units, for CUDA the compute capability); `--device auto|cpu|cuda|vulkan` picks one, where
+  `auto` prefers a GPU and warns when a model is so small that the CPU would be faster.
+- **Measure:** time the CNN, the small GPT and the U-Net on every backend, profile with Nsight,
+  and use a roofline model to see which operations are limited by memory bandwidth and which by
+  arithmetic.
+- **Mixed precision:** float16 on the tensor cores with float32 accumulation, and what it does
+  to accuracy.
+
+The interface is designed once autograd exists, when the set of operations has settled. Until
+then, plain CPU loops are faster for our tiny models anyway: copying data to a GPU and launching
+a kernel costs more than computing a small layer.
 
 **A note on stock prices:** they're a popular time-series example but a poor one for learning.
 Markets are close to a random walk, so "tomorrow ≈ today" is hard to beat, and you can't tell
