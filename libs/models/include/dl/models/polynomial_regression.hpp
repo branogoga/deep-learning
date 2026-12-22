@@ -1,23 +1,12 @@
 #pragma once
 
-#include <string_view>
-
 #include "dl/data/dataset.hpp"
 #include "dl/data/polynomial_features.hpp"
+#include "dl/models/solver.hpp"
 #include "dl/models/training.hpp"
 #include "dl/neural-network/dense.hpp"
 
 namespace dl::models {
-
-/// How the weights of a linear model are found.
-enum class Solver {
-    normal_equation,  ///< exact, in one step (see fit_least_squares)
-    gradient_descent, ///< iterative, as every neural network is trained
-};
-
-[[nodiscard]] std::string_view solver_name(Solver solver);
-/// "normal" or "gradient". Throws std::invalid_argument otherwise.
-[[nodiscard]] Solver parse_solver(std::string_view name);
 
 /// A polynomial y = w_1 phi_1(x) + ... + w_M phi_M(x) + b: fixed polynomial features of one input
 /// feeding a Dense layer with one output. The model is nonlinear in x but linear in the weights,

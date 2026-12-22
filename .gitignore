@@ -5,3 +5,6 @@ compile_commands.json
 .cache/
 *.json.tmp
 /models/*.weights.json
+
+# Downloaded datasets (scripts/download_*.sh)
+/data/

@@ -2,7 +2,10 @@ add_executable(deep-learning
     src/main.cpp
     src/commands/dense.cpp
     src/commands/polynomial.cpp
-    src/commands/polynomial_figures.cpp)
+    src/commands/housing.cpp
+    src/commands/figures.cpp
+    src/commands/polynomial_figures.cpp
+    src/commands/housing_figures.cpp)
 
 target_include_directories(deep-learning PRIVATE src)
 target_link_libraries(deep-learning PRIVATE
@@ -53,6 +56,17 @@ if(DL_BUILD_TESTS)
         COMMAND deep-learning figures --output-directory ${CMAKE_CURRENT_BINARY_DIR}/figures)
     set_tests_properties(cli.figures PROPERTIES
         PASS_REGULAR_EXPRESSION "polynomial_errors\\.svg")
+
+    # House prices need the downloaded dataset (bash scripts/download_california_housing.sh), so
+    # the test exists only if the file was there when CMake configured. The exact solver keeps it
+    # fast in debug and sanitizer builds.
+    set(_housing_data ${PROJECT_SOURCE_DIR}/data/california_housing/cal_housing.data)
+    if(EXISTS ${_housing_data})
+        add_test(NAME cli.train_housing
+            COMMAND deep-learning train housing --solver normal --data ${_housing_data})
+        set_tests_properties(cli.train_housing PROPERTIES
+            PASS_REGULAR_EXPRESSION "linear model, test +\\$71,599 +\\$53,070 +0\\.611")
+    endif()
 
     # The examples from the README must learn exactly the function they were trained on.
     function(dl_add_cli_example name expected_output)

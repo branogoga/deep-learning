@@ -1,10 +1,10 @@
 #pragma once
 
+#include <cstdint>
+#include <filesystem>
 #include <string>
 #include <utility>
 #include <vector>
-
-#include <CLI/CLI.hpp>
 
 #include "dl/data/dataset.hpp"
 #include "dl/models/polynomial_regression.hpp"
@@ -23,7 +23,7 @@ polynomial_fit_figure(const data::Dataset& training,
                       const std::vector<std::pair<std::string, models::PolynomialModel>>& fits,
                       std::string title);
 
-/// Registers `figures`: regenerates the SVG figures of the README (deterministic for a seed).
-void register_figures_command(CLI::App& app);
+/// Writes the figures of the polynomial chapter into directory (deterministic for a seed).
+void generate_polynomial_figures(const std::filesystem::path& directory, std::uint64_t seed);
 
 } // namespace dl::cli

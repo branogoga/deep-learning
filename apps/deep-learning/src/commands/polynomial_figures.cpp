@@ -8,6 +8,7 @@
 #include <memory>
 #include <numbers>
 
+#include "commands/figures.hpp"
 #include "dl/core/random_number_generator.hpp"
 #include "dl/data/polynomial_features.hpp"
 #include "dl/data/synthetic.hpp"
@@ -82,13 +83,6 @@ models::PolynomialModel fit(const data::Dataset& training, Index degree, Scalar 
         models::Solver::normal_equation, {.l2_regularization = l2});
 }
 
-void save(const std::filesystem::path& directory, const std::string& name,
-          const plot::Figure& figure) {
-    const std::filesystem::path path = directory / name;
-    plot::save_svg(path, figure);
-    std::cout << std::format("  {}\n", path.string());
-}
-
 plot::Figure basis_figure(data::PolynomialBasis basis, const std::string& title) {
     constexpr Index degree = 5;
     plot::Figure figure{.title = title,
@@ -108,9 +102,35 @@ plot::Figure basis_figure(data::PolynomialBasis basis, const std::string& title)
     return figure;
 }
 
-void generate(const std::filesystem::path& directory, std::uint64_t seed) {
-    std::filesystem::create_directories(directory);
-    std::cout << std::format("Writing figures (seed {}):\n", seed);
+} // namespace
+
+plot::Figure polynomial_fit_figure(const data::Dataset& training,
+                                   const std::vector<models::PolynomialModel>& fits,
+                                   std::string title) {
+    std::vector<std::pair<std::string, models::PolynomialModel>> labeled;
+    for (const models::PolynomialModel& model : fits) {
+        labeled.emplace_back(std::format("degree {}", model.features.degree), model);
+    }
+    return polynomial_fit_figure(training, labeled, std::move(title));
+}
+
+plot::Figure
+polynomial_fit_figure(const data::Dataset& training,
+                      const std::vector<std::pair<std::string, models::PolynomialModel>>& fits,
+                      std::string title) {
+    plot::Figure figure{.title = std::move(title),
+                        .x_axis = {.label = "x", .min = 0, .max = 1},
+                        .y_axis = {.label = "t", .min = -1.5, .max = 1.5}};
+    figure.series.push_back(true_sine());
+    for (std::size_t i = 0; i < fits.size(); ++i) {
+        figure.series.push_back(predictions(fits[i].second, fits[i].first,
+                                            plot::colors::series[i % plot::colors::series.size()]));
+    }
+    figure.series.push_back(points(training));
+    return figure;
+}
+
+void generate_polynomial_figures(const std::filesystem::path& directory, std::uint64_t seed) {
     const SineData bishop = sine_data(10, seed);
 
     // 1. Fits of degree 0, 1, 3 and 9 to the same ten points.
@@ -119,7 +139,7 @@ void generate(const std::filesystem::path& directory, std::uint64_t seed) {
                                                     std::format("Degree M = {}", degree));
         figure.width = 400;
         figure.height = 300;
-        save(directory, std::format("polynomial_fit_degree_{}.svg", degree), figure);
+        save_figure(directory, std::format("polynomial_fit_degree_{}.svg", degree), figure);
     }
 
     // 2. Training and test error against the degree.
@@ -138,11 +158,11 @@ void generate(const std::filesystem::path& directory, std::uint64_t seed) {
     plot::Series test_markers = test_error;
     test_markers.label.clear();
     test_markers.style = plot::SeriesStyle::points;
-    save(directory, "polynomial_errors.svg",
-         {.title = "Root mean squared error, 10 training points",
-          .x_axis = {.label = "degree M", .min = 0, .max = 9},
-          .y_axis = {.label = "RMS error", .min = 0, .max = 1.5},
-          .series = {training_error, test_error, training_markers, test_markers}});
+    save_figure(directory, "polynomial_errors.svg",
+                {.title = "Root mean squared error, 10 training points",
+                 .x_axis = {.label = "degree M", .min = 0, .max = 9},
+                 .y_axis = {.label = "RMS error", .min = 0, .max = 1.5},
+                 .series = {training_error, test_error, training_markers, test_markers}});
 
     // 3. Degree 9 with more data.
     for (const Index samples : {15U, 100U}) {
@@ -151,7 +171,7 @@ void generate(const std::filesystem::path& directory, std::uint64_t seed) {
                                                     std::format("Degree 9, N = {}", samples));
         figure.width = 400;
         figure.height = 300;
-        save(directory, std::format("polynomial_more_data_{}.svg", samples), figure);
+        save_figure(directory, std::format("polynomial_more_data_{}.svg", samples), figure);
     }
 
     // 4. Degree 9 on ten points with L2 regularization of growing strength.
@@ -159,15 +179,17 @@ void generate(const std::filesystem::path& directory, std::uint64_t seed) {
     for (const Scalar l2 : {0.0F, 1e-4F, 1e-1F}) {
         regularized.emplace_back(std::format("λ = {:g}", l2), fit(bishop.training, 9, l2));
     }
-    save(directory, "polynomial_regularization.svg",
-         polynomial_fit_figure(bishop.training, regularized, "Degree 9 with L2 regularization"));
+    save_figure(
+        directory, "polynomial_regularization.svg",
+        polynomial_fit_figure(bishop.training, regularized, "Degree 9 with L2 regularization"));
 
     // 5. The three bases.
-    save(directory, "basis_power.svg", basis_figure(data::PolynomialBasis::power, "Powers uⁿ"));
-    save(directory, "basis_legendre.svg",
-         basis_figure(data::PolynomialBasis::legendre, "Legendre Pₙ(u)"));
-    save(directory, "basis_chebyshev.svg",
-         basis_figure(data::PolynomialBasis::chebyshev, "Chebyshev Tₙ(u)"));
+    save_figure(directory, "basis_power.svg",
+                basis_figure(data::PolynomialBasis::power, "Powers uⁿ"));
+    save_figure(directory, "basis_legendre.svg",
+                basis_figure(data::PolynomialBasis::legendre, "Legendre Pₙ(u)"));
+    save_figure(directory, "basis_chebyshev.svg",
+                basis_figure(data::PolynomialBasis::chebyshev, "Chebyshev Tₙ(u)"));
 
     // 6. Gradient descent with each basis: how far the training error is above its minimum.
     const SineData dense = sine_data(100, seed);
@@ -199,50 +221,7 @@ void generate(const std::filesystem::path& directory, std::uint64_t seed) {
             });
         convergence.series.push_back(std::move(series));
     }
-    save(directory, "gradient_descent_by_basis.svg", convergence);
-}
-
-} // namespace
-
-plot::Figure polynomial_fit_figure(const data::Dataset& training,
-                                   const std::vector<models::PolynomialModel>& fits,
-                                   std::string title) {
-    std::vector<std::pair<std::string, models::PolynomialModel>> labeled;
-    for (const models::PolynomialModel& model : fits) {
-        labeled.emplace_back(std::format("degree {}", model.features.degree), model);
-    }
-    return polynomial_fit_figure(training, labeled, std::move(title));
-}
-
-plot::Figure
-polynomial_fit_figure(const data::Dataset& training,
-                      const std::vector<std::pair<std::string, models::PolynomialModel>>& fits,
-                      std::string title) {
-    plot::Figure figure{.title = std::move(title),
-                        .x_axis = {.label = "x", .min = 0, .max = 1},
-                        .y_axis = {.label = "t", .min = -1.5, .max = 1.5}};
-    figure.series.push_back(true_sine());
-    for (std::size_t i = 0; i < fits.size(); ++i) {
-        figure.series.push_back(predictions(fits[i].second, fits[i].first,
-                                            plot::colors::series[i % plot::colors::series.size()]));
-    }
-    figure.series.push_back(points(training));
-    return figure;
-}
-
-void register_figures_command(CLI::App& app) {
-    struct Options {
-        std::string output_directory{"docs/images"};
-        std::uint64_t seed{42};
-    };
-    auto options = std::make_shared<Options>();
-    auto* command = app.add_subcommand("figures", "Regenerate the SVG figures of the README");
-    command
-        ->add_option("-o,--output-directory", options->output_directory,
-                     "Directory for the SVG files")
-        ->capture_default_str();
-    command->add_option("--seed", options->seed, "Random seed")->capture_default_str();
-    command->callback([options] { generate(options->output_directory, options->seed); });
+    save_figure(directory, "gradient_descent_by_basis.svg", convergence);
 }
 
 } // namespace dl::cli
