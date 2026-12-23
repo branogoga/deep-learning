@@ -52,11 +52,13 @@ std::string dollars(double value) {
 }
 
 void print_metrics(const std::string& name, const models::RegressionMetrics& metrics) {
-    std::cout << std::format("  {:<34} {:>10} {:>10} {:>7.3f}\n", name,
-                             dollars(metrics.root_mean_squared_error),
-                             dollars(metrics.mean_absolute_error),
-                             // print 0.000, not -0.000, for the mean predictor
-                             std::abs(metrics.r_squared) < 5e-4F ? 0.0F : metrics.r_squared);
+    const Scalar r_squared = metrics.r_squared;
+    std::cout << std::format(
+        "  {:<34} {:>10} {:>10} {:>7}\n", name, dollars(metrics.root_mean_squared_error),
+        dollars(metrics.mean_absolute_error),
+        std::isnan(r_squared)
+            ? std::string{"nan"} // print 0.000, not -0.000, for the mean predictor
+            : std::format("{:.3f}", std::abs(r_squared) < 5e-4F ? 0.0F : r_squared));
 }
 
 void run_train(const TrainOptions& options) {
@@ -118,10 +120,12 @@ void run_train(const TrainOptions& options) {
             models::regression_metrics(exact.forward(split.test.inputs), split.test.targets));
     }
     if (!std::isfinite(training_metrics.root_mean_squared_error)) {
-        std::cout
-            << "\n  Diverged: the loss overflowed. Inputs with large values (population is in "
-               "the thousands) need a tiny learning rate; standardizing (drop --no-standardize) "
-               "fixes it.\n";
+        std::cout << (options.standardize
+                          ? "\n  Diverged: the learning rate is too large for this loss surface "
+                            "(on standardized inputs it must stay below about 0.5).\n"
+                          : "\n  Diverged: the loss overflowed. Inputs with large values "
+                            "(population is in the thousands) need a tiny learning rate; "
+                            "standardizing (drop --no-standardize) fixes it.\n");
         return;
     }
 

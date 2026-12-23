@@ -26,8 +26,9 @@ namespace {
 
 struct TrainOptions {
     Index samples{200};
-    std::vector<Scalar> weights{3, -2};
-    Scalar bias{1};
+    /// One row per output: --weights 3,-2 is one output, --weights 1,0 --weights 0,1 are two.
+    std::vector<std::vector<Scalar>> weights;
+    std::vector<Scalar> bias; ///< one per output
     Scalar noise_standard_deviation{0.1F};
     Scalar input_min{-1};
     Scalar input_max{1};
@@ -49,7 +50,7 @@ struct ExportOptions {
 };
 
 /// "y = 3.0000*x1 - 2.0000*x2 + 1.0000" for output row `output` of the layer
-/// ("y = 2.0000*x + 1.0000" for a single input).
+/// ("y = 2.0000*x + 1.0000" for a single input, "y2 = ..." when there are several outputs).
 std::string equation(const neural_network::Dense& layer, Index output = 0) {
     const auto signed_term = [](Scalar value, bool first) {
         if (std::abs(value) < Scalar{5e-5F}) {
@@ -60,7 +61,8 @@ std::string equation(const neural_network::Dense& layer, Index output = 0) {
         }
         return std::format(" {} {:.4f}", std::signbit(value) ? '-' : '+', std::abs(value));
     };
-    std::string text = "y = ";
+    std::string text =
+        layer.outputs() == 1 ? std::string{"y = "} : std::format("y{} = ", output + 1);
     for (Index input = 0; input < layer.inputs(); ++input) {
         text += signed_term(layer.weight().value(output, input), input == 0) +
                 (layer.inputs() == 1 ? std::string{"*x"} : std::format("*x{}", input + 1));
@@ -96,28 +98,70 @@ std::vector<Scalar> parse_sample(std::string_view text) {
     }
 }
 
-void run_train(const TrainOptions& options) {
-    const Index inputs = options.weights.size();
+/// Every output's equation: " y = ..." for one output, one indented line each for several.
+std::string equations(const neural_network::Dense& layer, std::string_view indent) {
+    if (layer.outputs() == 1) {
+        return " " + equation(layer);
+    }
+    std::string text;
+    for (Index output = 0; output < layer.outputs(); ++output) {
+        text += std::format("\n{}{}", indent, equation(layer, output));
+    }
+    return text;
+}
+
+void run_train(TrainOptions options) {
+    if (options.weights.empty()) {
+        options.weights = {{3, -2}};
+    }
+    if (options.bias.empty()) {
+        options.bias.assign(options.weights.size(), options.weights.size() == 1 ? 1.0F : 0.0F);
+    }
+    const Index outputs = options.weights.size();
+    const Index inputs = options.weights.front().size();
+    std::vector<Scalar> weight_values;
+    for (const std::vector<Scalar>& row : options.weights) {
+        if (row.size() != inputs) {
+            throw std::invalid_argument(
+                std::format("every --weights row needs the same number of inputs: {} and {}",
+                            inputs, row.size()));
+        }
+        weight_values.insert(weight_values.end(), row.begin(), row.end());
+    }
+    if (options.bias.size() != outputs) {
+        throw std::invalid_argument(
+            std::format("--bias needs one value per output: {} outputs, {} biases", outputs,
+                        options.bias.size()));
+    }
     RandomNumberGenerator random_number_generator{options.seed};
-    const data::LinearSpecification specification{.weight = Tensor({1, inputs}, options.weights),
-                                                  .bias = Tensor({1}, {options.bias}),
-                                                  .noise_standard_deviation =
-                                                      options.noise_standard_deviation,
-                                                  .input_min = options.input_min,
-                                                  .input_max = options.input_max};
+    const data::LinearSpecification specification{
+        .weight = Tensor({outputs, inputs}, weight_values),
+        .bias = Tensor({outputs}, options.bias),
+        .noise_standard_deviation = options.noise_standard_deviation,
+        .input_min = options.input_min,
+        .input_max = options.input_max};
     const data::Dataset raw =
         data::make_linear(options.samples, specification, random_number_generator);
 
     // Small random initial weights; bias starts at zero.
-    neural_network::Dense layer = neural_network::Dense::random(inputs, 1, random_number_generator);
+    neural_network::Dense layer =
+        neural_network::Dense::random(inputs, outputs, random_number_generator);
 
-    std::cout << std::format(
-        "Dense layer, {} inputs -> 1 output   y = w*x + b\n"
-        "  data: {} + N(0, {}^2), inputs in [{}, {}), {} samples, seed {}\n"
-        "  init: {}\n",
-        inputs, equation(neural_network::Dense{specification.weight, specification.bias}),
-        options.noise_standard_deviation, options.input_min, options.input_max, options.samples,
-        options.seed, equation(layer));
+    const neural_network::Dense truth{specification.weight, specification.bias};
+    const std::string sampling =
+        std::format("inputs in [{}, {}), {} samples, seed {}", options.input_min, options.input_max,
+                    options.samples, options.seed);
+    std::cout << std::format("Dense layer, {} input{} -> {} output{}   y = W*x + b\n", inputs,
+                             inputs == 1 ? "" : "s", outputs, outputs == 1 ? "" : "s");
+    if (outputs == 1) {
+        std::cout << std::format("  data: {} + N(0, {}^2), {}\n", equation(truth),
+                                 options.noise_standard_deviation, sampling);
+    } else {
+        std::cout << std::format("  data: every output + N(0, {}^2), {}{}\n",
+                                 options.noise_standard_deviation, sampling,
+                                 equations(truth, "    "));
+    }
+    std::cout << std::format("  init:{}\n", equations(layer, "    "));
 
     // Optionally rescale every input to mean 0 and standard deviation 1 before training.
     std::optional<data::Standardization> standardization;
@@ -142,8 +186,8 @@ void run_train(const TrainOptions& options) {
         // Express the result in terms of the raw inputs, so the saved model needs no scaling.
         layer = models::fold_standardization(layer, *standardization);
     }
-    std::cout << std::format("Learned: {}  (final mean squared error {:.6f})\n", equation(layer),
-                             models::evaluate_dense_regression(layer, raw));
+    std::cout << std::format("Learned:{}  (final mean squared error {:.6f})\n",
+                             equations(layer, "  "), models::evaluate_dense_regression(layer, raw));
 
     if (!options.output.empty()) {
         models::save_dense(options.output, layer);
@@ -179,11 +223,14 @@ void register_dense_commands(CLI::App& train, CLI::App& predict, CLI::App& expor
         "dense", "Fit a neuron y = w1*x1 + ... + wn*xn + b (a line, plane or hyperplane)");
     train_command
         ->add_option("--weights", train_options->weights,
-                     "Weights of the true plane, one per input, e.g. 3,-2")
-        ->delimiter(',')
-        ->capture_default_str();
-    train_command->add_option("--bias", train_options->bias, "Bias of the true plane")
-        ->capture_default_str();
+                     "Weights of the true plane, one per input, e.g. 3,-2 (the default). Repeat "
+                     "for several outputs: --weights 1,0 --weights 0,1")
+        ->delimiter(',');
+    train_command
+        ->add_option("--bias", train_options->bias,
+                     "Bias of the true plane, one per output, e.g. 1 (the default for one "
+                     "output) or 0.5,0 (default 0 for several)")
+        ->delimiter(',');
     train_command->add_option("--samples", train_options->samples, "Number of training samples")
         ->check(CLI::PositiveNumber)
         ->capture_default_str();

@@ -91,4 +91,10 @@ if(DL_BUILD_TESTS)
     dl_add_cli_example(useless_input
         "Learned: y = 1\\.0000\\*x1 \\+ 0\\.0000\\*x2 - 2\\.0000\\*x3 \\+ 0\\.5000"
         --weights 1,0,-2 --bias 0.5)
+    # Several outputs: JPEG's RGB -> YCbCr conversion (colors in [0, 1]), one weight row each.
+    dl_add_cli_example(rgb_to_ycbcr
+        "y1 = 0\\.2990\\*x1 \\+ 0\\.5870\\*x2 \\+ 0\\.1140\\*x3 \\+ 0\\.0000\n  y2 = -0\\.1687\\*x1 - 0\\.3313\\*x2 \\+ 0\\.5000\\*x3 \\+ 0\\.5000\n  y3 = 0\\.5000\\*x1 - 0\\.4187\\*x2 - 0\\.0813\\*x3 \\+ 0\\.5000"
+        --weights 0.299,0.587,0.114 --weights -0.168736,-0.331264,0.5
+        --weights 0.5,-0.418688,-0.081312 --bias 0,0.5,0.5 --input-min 0 --input-max 1
+        --standardize)
 endif()
