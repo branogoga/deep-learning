@@ -1,11 +1,14 @@
 add_executable(deep-learning
     src/main.cpp
     src/commands/dense.cpp
+    src/commands/formatting.cpp
+    src/commands/logistic.cpp
     src/commands/polynomial.cpp
     src/commands/housing.cpp
     src/commands/figures.cpp
     src/commands/polynomial_figures.cpp
-    src/commands/housing_figures.cpp)
+    src/commands/housing_figures.cpp
+    src/commands/logistic_figures.cpp)
 
 target_include_directories(deep-learning PRIVATE src)
 target_link_libraries(deep-learning PRIVATE
@@ -45,6 +48,28 @@ if(DL_BUILD_TESTS)
     set_tests_properties(cli.alias_dl PROPERTIES
         FIXTURES_REQUIRED plane_model
         PASS_REGULAR_EXPRESSION "x = \\(1\\.0000, 2\\.0000\\) -> y = -?0\\.0000")
+
+    # Logistic regression: AND is learned exactly; the model is saved, loaded and exported.
+    set(_and_model ${CMAKE_CURRENT_BINARY_DIR}/smoke_and.safetensors)
+    add_test(NAME cli.train_logistic
+        COMMAND deep-learning train logistic --gate and --log-every 1000 --output ${_and_model})
+    add_test(NAME cli.predict_logistic
+        COMMAND deep-learning predict logistic --model ${_and_model} 1,1 0.5,0.5)
+    add_test(NAME cli.export_logistic
+        COMMAND deep-learning export logistic --model ${_and_model}
+                --output ${CMAKE_CURRENT_BINARY_DIR}/smoke_and.onnx)
+    set_tests_properties(cli.train_logistic PROPERTIES
+        FIXTURES_SETUP and_model
+        PASS_REGULAR_EXPRESSION "accuracy 100%\\)\n.*\n.*\n   0   0       0       0\\.0000       0\n   0   1       0       0\\.0202       0\n   1   0       0       0\\.0202       0\n   1   1       1       0\\.9717       1")
+    set_tests_properties(cli.predict_logistic PROPERTIES
+        FIXTURES_REQUIRED and_model
+        PASS_REGULAR_EXPRESSION "x = \\(1\\.0000, 1\\.0000\\) -> p = 0\\.9717 -> 1\nx = \\(0\\.5000, 0\\.5000\\) -> p = 0\\.0202 -> 0")
+    set_tests_properties(cli.export_logistic PROPERTIES FIXTURES_REQUIRED and_model)
+    # XOR is not linearly separable: the best one neuron can do is p = 0.5 everywhere (loss ln 2).
+    add_test(NAME cli.logistic_xor
+        COMMAND deep-learning train logistic --gate xor --log-every 1000)
+    set_tests_properties(cli.logistic_xor PROPERTIES
+        PASS_REGULAR_EXPRESSION "cross-entropy 0\\.693147")
 
     # Bishop's polynomial fit: degree 9 passes all 10 training points (training RMS 0).
     add_test(NAME cli.train_polynomial

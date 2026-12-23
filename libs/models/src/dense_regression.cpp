@@ -4,12 +4,13 @@
 #include <stdexcept>
 #include <utility>
 
+#include "dataset_checks.hpp"
 #include "dl/loss-function/mean_squared_error.hpp"
 #include "dl/optimizer/stochastic_gradient_descent.hpp"
 
 namespace dl::models {
 
-namespace {
+namespace detail {
 
 void require_matching(const neural_network::Dense& layer, const data::Dataset& data,
                       const char* caller) {
@@ -25,7 +26,9 @@ void require_matching(const neural_network::Dense& layer, const data::Dataset& d
     }
 }
 
-} // namespace
+} // namespace detail
+
+using detail::require_matching;
 
 TrainResult train_dense_regression(neural_network::Dense& layer, const data::Dataset& data,
                                    const TrainingConfiguration& configuration,
@@ -61,7 +64,7 @@ TrainResult train_dense_regression(neural_network::Dense& layer, const data::Dat
         stochastic_gradient_descent.step(layer.parameters());
 
         if (on_epoch) {
-            on_epoch(EpochReport{epoch, loss_value});
+            on_epoch(EpochReport{.epoch = epoch, .loss = loss_value, .accuracy = {}});
         }
     }
     return TrainResult{loss_value};

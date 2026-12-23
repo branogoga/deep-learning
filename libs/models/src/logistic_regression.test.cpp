@@ -1,0 +1,232 @@
+#include "dl/models/logistic_regression.hpp"
+
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <filesystem>
+#include <numbers>
+#include <stdexcept>
+#include <vector>
+
+#include <gtest/gtest.h>
+#include <onnxruntime_cxx_api.h>
+
+#include "dl/data/logic_gates.hpp"
+#include "dl/models/dense_io.hpp"
+#include "dl/testing/gradient_check.hpp"
+
+namespace dl::models {
+namespace {
+
+std::filesystem::path temp_path(const char* name) {
+    return std::filesystem::path(::testing::TempDir()) / name;
+}
+
+neural_network::Dense trained_gate(data::LogicGate gate, ClassificationLoss loss,
+                                   Index epochs = 2000) {
+    const data::Dataset dataset = data::make_logic_gate(gate);
+    neural_network::Dense layer(dataset.features(), 1);
+    train_logistic_regression(layer, dataset, {.epochs = epochs, .learning_rate = 1.0F}, loss);
+    return layer;
+}
+
+TEST(LogisticRegression, LearnsTheLinearlySeparableGates) {
+    for (const data::LogicGate gate :
+         {data::LogicGate::not_gate, data::LogicGate::and_gate, data::LogicGate::or_gate,
+          data::LogicGate::nand_gate, data::LogicGate::nor_gate}) {
+        const data::Dataset dataset = data::make_logic_gate(gate);
+        const neural_network::Dense layer = trained_gate(gate, ClassificationLoss::cross_entropy);
+        const Tensor probabilities = predict_probabilities(layer, dataset.inputs);
+        EXPECT_EQ(classification_accuracy(probabilities, dataset.targets), 1.0F)
+            << data::logic_gate_name(gate);
+        EXPECT_LT(evaluate_logistic_regression(layer, dataset), 0.05F)
+            << data::logic_gate_name(gate);
+    }
+}
+
+// AND from zero weights: the boundary x1 + x2 = 1.5 is where the sigmoid crosses 0.5, so the
+// learned weights are equal and the bias is about -1.5 times one weight.
+TEST(LogisticRegression, AndLearnsASymmetricBoundary) {
+    const neural_network::Dense layer =
+        trained_gate(data::LogicGate::and_gate, ClassificationLoss::cross_entropy);
+    const Scalar first = layer.weight().value(0, 0);
+    const Scalar second = layer.weight().value(0, 1);
+    EXPECT_NEAR(first, second, 1e-4);
+    EXPECT_GT(first, 3.0F);
+    EXPECT_NEAR(-layer.bias().value[0] / first, 1.5F, 0.1F);
+}
+
+// No line separates XOR, so the best a single neuron can do from zero weights is p = 0.5
+// everywhere: loss ln 2.
+TEST(LogisticRegression, CannotLearnXor) {
+    const data::Dataset dataset = data::make_logic_gate(data::LogicGate::xor_gate);
+    const neural_network::Dense layer =
+        trained_gate(data::LogicGate::xor_gate, ClassificationLoss::cross_entropy);
+    EXPECT_NEAR(evaluate_logistic_regression(layer, dataset), std::numbers::ln2, 1e-4);
+    EXPECT_LE(
+        classification_accuracy(predict_probabilities(layer, dataset.inputs), dataset.targets),
+        0.75F);
+}
+
+// One step with learning rate 1 moves every parameter by exactly minus its gradient, which must
+// match a finite difference of the loss (for both losses, and with L2 regularization).
+TEST(LogisticRegression, StepFollowsTheNumericalGradient) {
+    const data::Dataset dataset = data::make_logic_gate(data::LogicGate::or_gate);
+    for (const ClassificationLoss loss :
+         {ClassificationLoss::cross_entropy, ClassificationLoss::squared_error}) {
+        for (const Scalar l2 : {0.0F, 0.1F}) {
+            neural_network::Dense layer(Tensor({1, 2}, {0.7F, -1.2F}), Tensor({1}, {0.3F}));
+            neural_network::Dense before = layer;
+            train_logistic_regression(layer, dataset,
+                                      {.epochs = 1, .learning_rate = 1.0F, .l2_regularization = l2},
+                                      loss);
+            const auto objective = [&] {
+                Scalar penalty = 0;
+                for (const Scalar weight : before.weight().value.data()) {
+                    penalty += l2 * weight * weight;
+                }
+                return evaluate_logistic_regression(before, dataset, loss) + penalty;
+            };
+            for (Index i = 0; i < 2; ++i) {
+                const Scalar step = before.weight().value[i] - layer.weight().value[i];
+                EXPECT_NEAR(step,
+                            testing::numerical_gradient(objective, before.weight().value[i], 1e-3F),
+                            2e-4)
+                    << classification_loss_name(loss) << " l2 " << l2 << " weight " << i;
+            }
+            const Scalar bias_step = before.bias().value[0] - layer.bias().value[0];
+            EXPECT_NEAR(bias_step,
+                        testing::numerical_gradient(objective, before.bias().value[0], 1e-3F), 2e-4)
+                << classification_loss_name(loss) << " l2 " << l2 << " bias";
+        }
+    }
+}
+
+// Start confidently wrong (AND predicted as NAND). Cross-entropy recovers quickly; squared error
+// barely moves, because the sigmoid's slope p (1 - p) is almost zero at every sample.
+TEST(LogisticRegression, SquaredErrorStallsWhenTheSigmoidSaturates) {
+    const data::Dataset dataset = data::make_logic_gate(data::LogicGate::and_gate);
+    const auto accuracy_after = [&](ClassificationLoss loss) {
+        neural_network::Dense layer(Tensor({1, 2}, {-6.0F, -6.0F}), Tensor({1}, {9.0F}));
+        train_logistic_regression(layer, dataset, {.epochs = 100, .learning_rate = 1.0F}, loss);
+        return classification_accuracy(predict_probabilities(layer, dataset.inputs),
+                                       dataset.targets);
+    };
+    EXPECT_EQ(accuracy_after(ClassificationLoss::cross_entropy), 1.0F);
+    EXPECT_LT(accuracy_after(ClassificationLoss::squared_error), 1.0F);
+}
+
+TEST(LogisticRegression, ReportsLossAndAccuracyEveryEpoch) {
+    const data::Dataset dataset = data::make_logic_gate(data::LogicGate::or_gate);
+    neural_network::Dense layer(2, 1);
+    std::vector<EpochReport> reports;
+    train_logistic_regression(layer, dataset, {.epochs = 3, .learning_rate = 1.0F},
+                              ClassificationLoss::cross_entropy,
+                              [&](const EpochReport& report) { reports.push_back(report); });
+    ASSERT_EQ(reports.size(), 3U);
+    // Zero weights: p = 0.5 for every sample, loss ln 2; "p >= 0.5" calls all four 1 (3 right).
+    EXPECT_NEAR(reports[0].loss, std::numbers::ln2, 1e-6);
+    ASSERT_TRUE(reports[0].accuracy.has_value());
+    EXPECT_EQ(*reports[0].accuracy, 0.75F);
+    EXPECT_LT(reports[2].loss, reports[0].loss);
+}
+
+// The worked example of the chapter: OR from zero weights, one step with learning rate 1.
+// Every p is 0.5, so G = (p - t) / 4 = (0.125, -0.125, -0.125, -0.125), and the gradients are
+// dL/dw1 = dL/dw2 = -0.25 (two rows each) and dL/db = -0.25 (all four rows).
+TEST(LogisticRegression, OrWorkedExample) {
+    const data::Dataset dataset = data::make_logic_gate(data::LogicGate::or_gate);
+    neural_network::Dense layer(2, 1);
+    std::vector<Scalar> losses;
+    train_logistic_regression(layer, dataset, {.epochs = 1, .learning_rate = 1.0F},
+                              ClassificationLoss::cross_entropy,
+                              [&](const EpochReport& report) { losses.push_back(report.loss); });
+    ASSERT_EQ(losses.size(), 1U);
+    EXPECT_NEAR(losses[0], std::numbers::ln2, 1e-6);
+    EXPECT_FLOAT_EQ(layer.weight().value(0, 0), 0.25F);
+    EXPECT_FLOAT_EQ(layer.weight().value(0, 1), 0.25F);
+    EXPECT_FLOAT_EQ(layer.bias().value[0], 0.25F);
+
+    const Tensor probabilities = predict_probabilities(layer, dataset.inputs);
+    EXPECT_NEAR(probabilities[0], 0.5622F, 1e-4); // sigmoid(0.25)
+    EXPECT_NEAR(probabilities[1], 0.6225F, 1e-4); // sigmoid(0.5)
+    EXPECT_NEAR(probabilities[3], 0.6792F, 1e-4); // sigmoid(0.75)
+    EXPECT_NEAR(evaluate_logistic_regression(layer, dataset), 0.540241F, 1e-6);
+}
+
+// XOR's gradient at zero weights is exactly zero: the rows cancel in pairs. Cross-entropy is
+// convex, so this stationary point is the global minimum.
+TEST(LogisticRegression, XorGradientVanishesAtZero) {
+    const data::Dataset dataset = data::make_logic_gate(data::LogicGate::xor_gate);
+    neural_network::Dense layer(2, 1);
+    train_logistic_regression(layer, dataset, {.epochs = 1, .learning_rate = 1.0F});
+    EXPECT_EQ(layer.weight().value, Tensor({1, 2}));
+    EXPECT_EQ(layer.bias().value, Tensor({1}));
+}
+
+TEST(LogisticRegression, AccuracyCountsThresholdedAgreements) {
+    const Tensor probabilities({4, 1}, {0.1F, 0.5F, 0.8F, 0.3F});
+    const Tensor targets({4, 1}, {0.0F, 1.0F, 0.0F, 0.0F});
+    EXPECT_EQ(classification_accuracy(probabilities, targets), 0.75F);
+    EXPECT_EQ(classification_accuracy(probabilities, targets, 0.9F), 0.75F);
+    EXPECT_THROW((void)classification_accuracy(Tensor({2, 1}), Tensor({1, 2})),
+                 std::invalid_argument);
+}
+
+TEST(LogisticRegression, RejectsTargetsOutsideZeroToOne) {
+    data::Dataset dataset = data::make_logic_gate(data::LogicGate::and_gate);
+    dataset.targets[3] = 2.0F;
+    neural_network::Dense layer(2, 1);
+    EXPECT_THROW(train_logistic_regression(layer, dataset, {}), std::invalid_argument);
+}
+
+TEST(LogisticRegression, LossNamesRoundTrip) {
+    for (const ClassificationLoss loss :
+         {ClassificationLoss::cross_entropy, ClassificationLoss::squared_error}) {
+        EXPECT_EQ(parse_classification_loss(classification_loss_name(loss)), loss);
+    }
+    EXPECT_THROW((void)parse_classification_loss("hinge"), std::invalid_argument);
+}
+
+TEST(LogisticRegression, CheckpointRoundTripAndIsNotADenseModel) {
+    const neural_network::Dense layer(Tensor({1, 2}, {5.5F, 5.5F}), Tensor({1}, {-8.25F}));
+    const auto path = temp_path("dl_logistic_test.safetensors");
+    save_logistic(path, layer);
+    const neural_network::Dense loaded = load_logistic(path);
+    EXPECT_EQ(loaded.weight().value, layer.weight().value);
+    EXPECT_EQ(loaded.bias().value, layer.bias().value);
+    EXPECT_THROW((void)load_dense(path), std::runtime_error);
+    std::filesystem::remove(path);
+}
+
+// ONNX Runtime must compute the same probabilities as predict_probabilities().
+TEST(LogisticRegression, OnnxRuntimeMatchesPrediction) {
+    const neural_network::Dense layer(Tensor({1, 2}, {5.5F, 5.5F}), Tensor({1}, {-8.25F}));
+    const auto path = temp_path("dl_logistic_test.onnx");
+    export_logistic_onnx(path, layer);
+
+    Ort::Env env{ORT_LOGGING_LEVEL_WARNING, "dl-test"};
+    Ort::SessionOptions options;
+    Ort::Session session{env, path.c_str(), options};
+
+    Tensor inputs = data::make_logic_gate(data::LogicGate::and_gate).inputs;
+    const std::array<std::int64_t, 2> shape{4, 2};
+    const auto memory = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
+    Ort::Value input = Ort::Value::CreateTensor<float>(memory, inputs.data().data(), inputs.size(),
+                                                       shape.data(), shape.size());
+    const std::array<const char*, 1> input_names{"x"};
+    const std::array<const char*, 1> output_names{"probability"};
+    auto outputs = session.Run(Ort::RunOptions{nullptr}, input_names.data(), &input, 1,
+                               output_names.data(), 1);
+
+    ASSERT_EQ(outputs.size(), 1U);
+    const float* probability = outputs[0].GetTensorData<float>();
+    const Tensor expected = predict_probabilities(layer, inputs);
+    for (Index i = 0; i < expected.size(); ++i) {
+        EXPECT_NEAR(probability[i], expected[i], 1e-6) << "sample " << i;
+    }
+    std::filesystem::remove(path);
+}
+
+} // namespace
+} // namespace dl::models

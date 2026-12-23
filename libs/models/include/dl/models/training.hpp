@@ -1,6 +1,7 @@
 #pragma once
 
 #include <functional>
+#include <optional>
 
 #include "dl/core/types.hpp"
 
@@ -23,6 +24,9 @@ struct EpochReport {
     /// The recipe's loss on this epoch's forward pass (mean squared error for regression), without
     /// the regularization term, so it stays comparable across regularization strengths.
     Scalar loss;
+    /// Classification only: the fraction of samples this epoch's forward pass put in the right
+    /// class (probability >= 0.5 for class 1). Empty for regression.
+    std::optional<Scalar> accuracy;
 };
 
 using EpochCallback = std::function<void(const EpochReport&)>;

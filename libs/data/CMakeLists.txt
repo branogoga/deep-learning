@@ -6,4 +6,5 @@ dl_add_library(data
         src/csv.cpp
         src/california_housing.cpp
         src/split.cpp
+        src/logic_gates.cpp
     DEPS dl::core dl::tensor)

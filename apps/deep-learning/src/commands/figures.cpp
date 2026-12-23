@@ -6,6 +6,7 @@
 #include <memory>
 
 #include "commands/housing_figures.hpp"
+#include "commands/logistic_figures.hpp"
 #include "commands/polynomial_figures.hpp"
 
 namespace dl::cli {
@@ -39,6 +40,7 @@ void register_figures_command(CLI::App& app) {
         std::filesystem::create_directories(options->output_directory);
         std::cout << std::format("Writing figures (seed {}):\n", options->seed);
         generate_polynomial_figures(options->output_directory, options->seed);
+        generate_logistic_figures(options->output_directory, options->seed);
         if (std::filesystem::exists(options->housing_data)) {
             generate_housing_figures(options->output_directory, options->housing_data,
                                      options->seed);

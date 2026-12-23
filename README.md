@@ -51,6 +51,12 @@ the tests, lists the interesting edge cases, and ends with exercises.
 | [1.6 Orthogonal polynomials and conditioning](docs/part-1-linear-models/1.6-orthogonal-polynomials.md) | Legendre, Chebyshev, and why gradient descent cares about the basis | `dl train polynomial --solver gradient --basis legendre` |
 | [1.7 Real data: house prices](docs/part-1-linear-models/1.7-house-prices.md) | California housing; splits, leakage, baselines, metrics, reading weights | `dl train housing` |
 
+**Part 2: Classification** (roadmap stage 3)
+
+| Chapter | Problem | Run it |
+|---|---|---|
+| [2.1 Logic gates: the sigmoid and cross-entropy](docs/part-2-classification/2.1-logic-gates.md) | AND, OR, NAND, NOT from truth tables; deriving the sigmoid's derivative; why XOR fails | `dl train logistic --gate and` |
+
 Later parts follow the [roadmap](#roadmap). The [docs](docs/README.md) folder has the same list.
 
 ## Run
@@ -85,8 +91,8 @@ ONNX checker, and tests run it in ONNX Runtime to compare the results with our o
 |---|---|
 | `libs/core` | `Scalar`/`Index` types, seeded `RandomNumberGenerator` (header-only) |
 | `libs/tensor` | Row-major N-d `Tensor`, elementwise ops, `matmul`, `transpose` |
-| `libs/neural-network` | `Parameter` (a value tensor + its gradient), layers (`Dense` so far) with hand-written `backward()` |
-| `libs/loss-function` | Loss functions and their gradients (`mean_squared_error`, for spans and tensors) |
+| `libs/neural-network` | `Parameter` (a value tensor + its gradient), layers (`Dense`, the `Sigmoid` activation) with hand-written `backward()` |
+| `libs/loss-function` | Loss functions and their gradients (`mean_squared_error`, `binary_cross_entropy`) |
 | `libs/optimizer` | Optimizers (`StochasticGradientDescent`) |
 | `libs/data` | `Dataset` (inputs and targets as matrices), generators `make_linear` and `make_sine`, feature `Standardization`, `PolynomialFeatures` (power, Legendre, Chebyshev), `read_numeric_csv`, `load_california_housing`, `split_dataset` |
 | `libs/serialization` | safetensors reader/writer |
@@ -170,7 +176,7 @@ cannot.
 ```mermaid
 flowchart TD
     s1["1 ✅ Single neuron"] --> s2["2 ✅ Dense layer"]
-    s2 --> s3["3 Logistic regression"]
+    s2 --> s3["3 🚧 Logistic regression"]
     s3 --> s4["4 Multi-layer perceptron"]
     s4 --> s5["5 Training toolkit"]
     s5 --> s6["6 Autograd"]
@@ -216,10 +222,10 @@ regression), whole batches as matrices, feature standardization.
   location), predict the median house price (California housing dataset, 20,640 districts).
   Features have very different scales, which shows why inputs must be normalized.
 
-**3. Logistic regression**\
+**3. 🚧 Logistic regression**\
 *Technology:* sigmoid activation (output between 0 and 1 = probability), binary cross-entropy
 loss, classification instead of regression.
-- **Logical operations:** learn AND, OR, NAND and NOT from their truth tables: two 0/1 inputs
+- ✅ **[Logical operations](docs/part-2-classification/2.1-logic-gates.md):** learn AND, OR, NAND and NOT from their truth tables: two 0/1 inputs
   → one 0/1 output. They're linearly separable, so one neuron learns them exactly.
 - **Separate two groups of points:** given 2D points from two clusters, predict which cluster a
   new point belongs to. The neuron learns a straight boundary line.
