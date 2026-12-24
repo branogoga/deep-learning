@@ -154,6 +154,33 @@ TEST(LogisticRegression, OrWorkedExample) {
     EXPECT_NEAR(evaluate_logistic_regression(layer, dataset), 0.540241F, 1e-6);
 }
 
+// The step of backpropagation worked by hand in the chapter: AND from z = 2 x1 + x2 - 2.
+// G = (p - t) / 4 = (0.0298, 0.0672, 0.1250, -0.0672), so dL/dw1 = 0.1250 - 0.0672 = 0.0578,
+// dL/dw2 = 0.0672 - 0.0672 = 0 and dL/db = 0.1548.
+TEST(LogisticRegression, AndMidTrainingWorkedExample) {
+    const data::Dataset dataset = data::make_logic_gate(data::LogicGate::and_gate);
+    neural_network::Dense layer(Tensor({1, 2}, {2.0F, 1.0F}), Tensor({1}, {-2.0F}));
+
+    const Tensor before = predict_probabilities(layer, dataset.inputs);
+    EXPECT_NEAR(before[0], 0.1192F, 1e-4);
+    EXPECT_NEAR(before[1], 0.2689F, 1e-4);
+    EXPECT_NEAR(before[2], 0.5000F, 1e-4);
+    EXPECT_NEAR(before[3], 0.7311F, 1e-4);
+    EXPECT_NEAR(evaluate_logistic_regression(layer, dataset), 0.361650F, 1e-6);
+
+    train_logistic_regression(layer, dataset, {.epochs = 1, .learning_rate = 1.0F});
+    EXPECT_NEAR(layer.weight().value(0, 0), 1.9422F, 1e-4);
+    EXPECT_NEAR(layer.weight().value(0, 1), 1.0F, 1e-6); // rows 2 and 4 cancel exactly
+    EXPECT_NEAR(layer.bias().value[0], -2.1548F, 1e-4);
+
+    const Tensor after = predict_probabilities(layer, dataset.inputs);
+    EXPECT_NEAR(after[0], 0.1039F, 1e-4);
+    EXPECT_NEAR(after[1], 0.2396F, 1e-4);
+    EXPECT_NEAR(after[2], 0.4471F, 1e-4);
+    EXPECT_NEAR(after[3], 0.6873F, 1e-4); // row 4 got worse while the mean loss fell
+    EXPECT_NEAR(evaluate_logistic_regression(layer, dataset), 0.337782F, 1e-6);
+}
+
 // XOR's gradient at zero weights is exactly zero: the rows cancel in pairs. Cross-entropy is
 // convex, so this stationary point is the global minimum.
 TEST(LogisticRegression, XorGradientVanishesAtZero) {

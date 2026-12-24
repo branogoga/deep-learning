@@ -1,5 +1,6 @@
 #include "commands/logistic_figures.hpp"
 
+#include <cmath>
 #include <format>
 #include <string>
 #include <vector>
@@ -55,6 +56,36 @@ plot::Series boundary_line(const neural_network::Dense& layer, double first, dou
 } // namespace
 
 void generate_logistic_figures(const std::filesystem::path& directory, std::uint64_t seed) {
+    // 0. The loss of one row as a function of p, for both targets, against squared error.
+    {
+        const std::vector<double> p = evenly_spaced(0.005, 0.995, 198);
+        std::vector<double> target_one;
+        std::vector<double> target_zero;
+        std::vector<double> squared_error;
+        for (const double probability : p) {
+            target_one.push_back(-std::log(probability));
+            target_zero.push_back(-std::log(1 - probability));
+            squared_error.push_back((1 - probability) * (1 - probability));
+        }
+        save_figure(directory, "binary_cross_entropy.svg",
+                    {.title = "Loss of one row",
+                     .x_axis = {.label = "p, the predicted probability of 1", .min = 0, .max = 1},
+                     .y_axis = {.label = "loss", .min = 0, .max = 5},
+                     .series = {{.label = "cross-entropy, target 1: -ln p",
+                                 .x = p,
+                                 .y = target_one,
+                                 .color = plot::colors::series[0]},
+                                {.label = "cross-entropy, target 0: -ln(1 - p)",
+                                 .x = p,
+                                 .y = target_zero,
+                                 .color = plot::colors::series[1]},
+                                {.label = "squared error, target 1: (1 - p)^2",
+                                 .x = p,
+                                 .y = squared_error,
+                                 .style = plot::SeriesStyle::dashed_line,
+                                 .color = plot::colors::series[2]}}});
+    }
+
     // 1. The sigmoid and its derivative.
     {
         const std::vector<double> z = evenly_spaced(-8, 8, 160);
