@@ -1,5 +1,6 @@
 #include "dl/models/logistic_regression.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <format>
 #include <stdexcept>
@@ -138,6 +139,40 @@ Scalar classification_accuracy(const Tensor& probabilities, const Tensor& target
         }
     }
     return static_cast<Scalar>(correct) / static_cast<Scalar>(probabilities.size());
+}
+
+std::vector<CalibrationBin> calibration_bins(const Tensor& probabilities, const Tensor& targets,
+                                             Index bins) {
+    if (bins == 0 || probabilities.size() == 0 || probabilities.shape() != targets.shape()) {
+        throw std::invalid_argument(std::format(
+            "calibration_bins: need bins > 0 and equal, non-empty shapes (probabilities={}, "
+            "targets={})",
+            to_string(probabilities.shape()), to_string(targets.shape())));
+    }
+    std::vector<double> probability_sums(bins, 0.0);
+    std::vector<double> positives(bins, 0.0);
+    std::vector<Index> counts(bins, 0);
+    for (Index i = 0; i < probabilities.size(); ++i) {
+        const double probability = probabilities[i];
+        const auto bin =
+            std::min(bins - 1, static_cast<Index>(probability * static_cast<double>(bins)));
+        probability_sums[bin] += probability;
+        positives[bin] += targets[i] >= Scalar{0.5F} ? 1.0 : 0.0;
+        ++counts[bin];
+    }
+    std::vector<CalibrationBin> result;
+    for (Index bin = 0; bin < bins; ++bin) {
+        const double count = static_cast<double>(counts[bin]);
+        result.push_back(
+            {.lower = static_cast<Scalar>(static_cast<double>(bin) / static_cast<double>(bins)),
+             .upper = static_cast<Scalar>(static_cast<double>(bin + 1) / static_cast<double>(bins)),
+             .count = counts[bin],
+             .mean_probability =
+                 counts[bin] == 0 ? Scalar{0} : static_cast<Scalar>(probability_sums[bin] / count),
+             .fraction_positive =
+                 counts[bin] == 0 ? Scalar{0} : static_cast<Scalar>(positives[bin] / count)});
+    }
+    return result;
 }
 
 void save_logistic(const std::filesystem::path& path, const neural_network::Dense& layer) {

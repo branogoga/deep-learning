@@ -3,6 +3,7 @@ add_executable(deep-learning
     src/commands/dense.cpp
     src/commands/formatting.cpp
     src/commands/logistic.cpp
+    src/commands/clusters.cpp
     src/commands/polynomial.cpp
     src/commands/housing.cpp
     src/commands/figures.cpp
@@ -70,6 +71,17 @@ if(DL_BUILD_TESTS)
         COMMAND deep-learning train logistic --gate xor --log-every 1000)
     set_tests_properties(cli.logistic_xor PROPERTIES
         PASS_REGULAR_EXPRESSION "cross-entropy 0\\.693147")
+
+    # Two Gaussian clusters: logistic regression comes within half a point of the best possible
+    # classifier; 20 far outliers tilt least squares by 12 degrees and leave logistic regression
+    # unchanged.
+    add_test(NAME cli.train_clusters COMMAND deep-learning train clusters --log-every 1000)
+    set_tests_properties(cli.train_clusters PROPERTIES
+        PASS_REGULAR_EXPRESSION "logistic regression +0\\.3382 +85\\.8% +84\\.4%")
+    add_test(NAME cli.clusters_outliers
+        COMMAND deep-learning train clusters --outliers 20 --log-every 1000)
+    set_tests_properties(cli.clusters_outliers PROPERTIES
+        PASS_REGULAR_EXPRESSION "logistic regression +0\\.3382 +86\\.3% +84\\.4% +0\\.8°\n.*\n  least squares +- +80\\.0% +79\\.6% +12\\.4°")
 
     # Bishop's polynomial fit: degree 9 passes all 10 training points (training RMS 0).
     add_test(NAME cli.train_polynomial

@@ -2,6 +2,7 @@
 
 #include <filesystem>
 #include <string_view>
+#include <vector>
 
 #include "dl/data/dataset.hpp"
 #include "dl/models/training.hpp"
@@ -52,6 +53,22 @@ evaluate_logistic_regression(const neural_network::Dense& layer, const data::Dat
 /// Throws std::invalid_argument if the shapes differ or are empty.
 [[nodiscard]] Scalar classification_accuracy(const Tensor& probabilities, const Tensor& targets,
                                              Scalar threshold = Scalar{0.5F});
+
+/// One band of predicted probabilities, [lower, upper), and what happened in it.
+struct CalibrationBin {
+    Scalar lower;
+    Scalar upper;
+    Index count;              ///< samples whose probability falls into the band
+    Scalar mean_probability;  ///< their average predicted probability (0 if count is 0)
+    Scalar fraction_positive; ///< the share of them whose target is 1 (0 if count is 0)
+};
+
+/// Splits [0, 1] into `bins` equal bands (the last one includes 1) and compares, in each band,
+/// the average predicted probability with the share of targets that are 1. A calibrated model
+/// has the two close: of the samples it gives p = 0.7, about 70% are 1.
+/// Throws std::invalid_argument if the shapes differ or are empty, or bins is 0.
+[[nodiscard]] std::vector<CalibrationBin> calibration_bins(const Tensor& probabilities,
+                                                           const Tensor& targets, Index bins);
 
 // Checkpoints use the dense layer's tensors ("weight" [outputs, inputs], "bias" [outputs]) with
 // metadata {"model": "logistic", "format_version": "1"}, so a logistic model is never loaded as

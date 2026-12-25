@@ -11,6 +11,8 @@
 #include <gtest/gtest.h>
 #include <onnxruntime_cxx_api.h>
 
+#include "dl/core/random_number_generator.hpp"
+#include "dl/data/clusters.hpp"
 #include "dl/data/logic_gates.hpp"
 #include "dl/models/dense_io.hpp"
 #include "dl/testing/gradient_check.hpp"
@@ -198,6 +200,41 @@ TEST(LogisticRegression, AccuracyCountsThresholdedAgreements) {
     EXPECT_EQ(classification_accuracy(probabilities, targets, 0.9F), 0.75F);
     EXPECT_THROW((void)classification_accuracy(Tensor({2, 1}), Tensor({1, 2})),
                  std::invalid_argument);
+}
+
+TEST(LogisticRegression, CalibrationBinsCompareProbabilityWithOutcome) {
+    const Tensor probabilities({6, 1}, {0.1F, 0.3F, 0.05F, 0.7F, 0.9F, 1.0F});
+    const Tensor targets({6, 1}, {0.0F, 1.0F, 0.0F, 1.0F, 0.0F, 1.0F});
+    const std::vector<CalibrationBin> bins = calibration_bins(probabilities, targets, 2);
+    ASSERT_EQ(bins.size(), 2U);
+    EXPECT_FLOAT_EQ(bins[0].upper, 0.5F);
+    EXPECT_EQ(bins[0].count, 3U); // 0.1, 0.3, 0.05
+    EXPECT_NEAR(bins[0].mean_probability, 0.15F, 1e-6);
+    EXPECT_NEAR(bins[0].fraction_positive, 1.0F / 3.0F, 1e-6);
+    EXPECT_EQ(bins[1].count, 3U); // 0.7, 0.9 and 1.0 (the last band includes 1)
+    EXPECT_NEAR(bins[1].fraction_positive, 2.0F / 3.0F, 1e-6);
+    EXPECT_EQ(calibration_bins(probabilities, targets, 10)[4].count, 0U); // [0.4, 0.5) is empty
+    EXPECT_THROW((void)calibration_bins(probabilities, targets, 0), std::invalid_argument);
+}
+
+// On two Gaussian clouds the logistic model is exactly right, so with enough data training finds
+// the Bayes weights: w = (m1 - m0) / spread^2 and, for 10% positives, b = -ln 9.
+TEST(LogisticRegression, RecoversTheBayesBoundaryOfGaussianClusters) {
+    RandomNumberGenerator random_number_generator{5};
+    for (const Scalar positive_fraction : {0.5F, 0.1F}) {
+        const data::ClusterSpecification specification{
+            .distance = 2, .spread = 1, .positive_fraction = positive_fraction};
+        const data::Dataset dataset =
+            data::make_gaussian_clusters(20000, specification, random_number_generator);
+        neural_network::Dense layer(2, 1);
+        train_logistic_regression(layer, dataset, {.epochs = 500, .learning_rate = 2.0F});
+        const data::LogisticBoundary best = data::bayes_boundary(specification);
+        // Sampling noise: with 2,000 positives (the 10% case) the weights scatter by a few
+        // hundredths.
+        EXPECT_NEAR(layer.weight().value(0, 0), best.weight[0], 0.1) << positive_fraction;
+        EXPECT_NEAR(layer.weight().value(0, 1), best.weight[1], 0.1) << positive_fraction;
+        EXPECT_NEAR(layer.bias().value[0], best.bias, 0.1) << positive_fraction;
+    }
 }
 
 TEST(LogisticRegression, RejectsTargetsOutsideZeroToOne) {

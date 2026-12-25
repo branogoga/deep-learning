@@ -56,6 +56,7 @@ the tests, lists the interesting edge cases, and ends with exercises.
 | Chapter | Problem | Run it |
 |---|---|---|
 | [2.1 Logic gates: the sigmoid and cross-entropy](docs/part-2-classification/2.1-logic-gates.md) | AND, OR, NAND, NOT from truth tables; deriving the sigmoid's derivative; why XOR fails | `dl train logistic --gate and` |
+| [2.2 Two groups of points: boundaries and probabilities](docs/part-2-classification/2.2-two-clusters.md) | Two overlapping Gaussian clouds; the best possible (Bayes) classifier, calibration, unbalanced classes, outliers | `dl train clusters` |
 
 Later parts follow the [roadmap](#roadmap). The [docs](docs/README.md) folder has the same list.
 
@@ -94,7 +95,7 @@ ONNX checker, and tests run it in ONNX Runtime to compare the results with our o
 | `libs/neural-network` | `Parameter` (a value tensor + its gradient), layers (`Dense`, the `Sigmoid` activation) with hand-written `backward()` |
 | `libs/loss-function` | Loss functions and their gradients (`mean_squared_error`, `binary_cross_entropy`) |
 | `libs/optimizer` | Optimizers (`StochasticGradientDescent`) |
-| `libs/data` | `Dataset` (inputs and targets as matrices), generators `make_linear` and `make_sine`, feature `Standardization`, `PolynomialFeatures` (power, Legendre, Chebyshev), `read_numeric_csv`, `load_california_housing`, `split_dataset` |
+| `libs/data` | `Dataset` (inputs and targets as matrices), generators `make_linear`, `make_sine`, `make_logic_gate` and `make_gaussian_clusters`, feature `Standardization`, `PolynomialFeatures` (power, Legendre, Chebyshev), `read_numeric_csv`, `load_california_housing`, `split_dataset` |
 | `libs/serialization` | safetensors reader/writer |
 | `libs/onnx` | `ModelBuilder`: builds, checks and saves ONNX graphs (wraps protobuf) |
 | `libs/models` | Per model: training recipe, checkpoint save/load, ONNX export; the exact least-squares solver, polynomial regression, `fit_linear_regression` (standardize, fit, fold back) and `regression_metrics` |
@@ -227,7 +228,7 @@ regression), whole batches as matrices, feature standardization.
 loss, classification instead of regression.
 - ✅ **[Logical operations](docs/part-2-classification/2.1-logic-gates.md):** learn AND, OR, NAND and NOT from their truth tables: two 0/1 inputs
   → one 0/1 output. They're linearly separable, so one neuron learns them exactly.
-- **Separate two groups of points:** given 2D points from two clusters, predict which cluster a
+- ✅ **[Separate two groups of points](docs/part-2-classification/2.2-two-clusters.md):** given 2D points from two clusters, predict which cluster a
   new point belongs to. The neuron learns a straight boundary line.
 - **Recognize a flower:** from four measurements of a petal and sepal, tell whether an iris is
   *setosa* or not (Iris dataset, 150 flowers).

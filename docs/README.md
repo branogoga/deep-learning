@@ -26,6 +26,9 @@ build instructions are in the [main README](../README.md).
 1. [Logic gates: the sigmoid and cross-entropy](part-2-classification/2.1-logic-gates.md): AND,
    OR, NAND, NOT and XOR; the sigmoid and its derivative, binary cross-entropy, why squared
    error stalls, why the weights grow forever.
+2. [Two groups of points: boundaries and probabilities](part-2-classification/2.2-two-clusters.md):
+   overlapping Gaussian clouds, the best possible (Bayes) classifier, calibration, unbalanced
+   classes, outliers, and why least squares is the wrong tool for labels.
 
 Later parts follow the [roadmap](../README.md#roadmap).
 

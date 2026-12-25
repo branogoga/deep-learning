@@ -3,6 +3,7 @@
 
 #include <CLI/CLI.hpp>
 
+#include "commands/clusters.hpp"
 #include "commands/dense.hpp"
 #include "commands/figures.hpp"
 #include "commands/housing.hpp"
@@ -24,6 +25,7 @@ int main(int argc, char** argv) {
     // Each model registers its own `train|predict|export <model>` subcommands.
     dl::cli::register_dense_commands(*train, *predict, *exporter);
     dl::cli::register_logistic_commands(*train, *predict, *exporter);
+    dl::cli::register_clusters_commands(*train);
     dl::cli::register_polynomial_commands(*train);
     dl::cli::register_housing_commands(*train);
     dl::cli::register_figures_command(app);
