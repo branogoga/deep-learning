@@ -4,6 +4,9 @@ add_executable(deep-learning
     src/commands/formatting.cpp
     src/commands/logistic.cpp
     src/commands/clusters.cpp
+    src/commands/classification_report.cpp
+    src/commands/iris.cpp
+    src/commands/breast_cancer.cpp
     src/commands/polynomial.cpp
     src/commands/housing.cpp
     src/commands/figures.cpp
@@ -103,6 +106,26 @@ if(DL_BUILD_TESTS)
             COMMAND deep-learning train housing --solver normal --data ${_housing_data})
         set_tests_properties(cli.train_housing PROPERTIES
             PASS_REGULAR_EXPRESSION "linear model, test +\\$71,599 +\\$53,070 +0\\.611")
+    endif()
+
+    # Iris flowers and breast cancer need their downloaded files too (bash scripts/download_iris.sh,
+    # bash scripts/download_breast_cancer.sh).
+    set(_iris_data ${PROJECT_SOURCE_DIR}/data/iris/iris.data)
+    if(EXISTS ${_iris_data})
+        add_test(NAME cli.train_iris COMMAND deep-learning train iris --data ${_iris_data})
+        set_tests_properties(cli.train_iris PROPERTIES
+            PASS_REGULAR_EXPRESSION "logistic regression +0\\.1324 +100\\.0% +93\\.3%")
+        add_test(NAME cli.iris_setosa
+            COMMAND deep-learning train iris --task setosa --data ${_iris_data})
+        set_tests_properties(cli.iris_setosa PROPERTIES
+            PASS_REGULAR_EXPRESSION "No mistakes on the test set")
+    endif()
+    set(_breast_cancer_data ${PROJECT_SOURCE_DIR}/data/breast_cancer/wdbc.data)
+    if(EXISTS ${_breast_cancer_data})
+        add_test(NAME cli.train_breast_cancer
+            COMMAND deep-learning train breast-cancer --data ${_breast_cancer_data})
+        set_tests_properties(cli.train_breast_cancer PROPERTIES
+            PASS_REGULAR_EXPRESSION "area under the ROC curve 0\\.9905")
     endif()
 
     # The examples from the README must learn exactly the function they were trained on.

@@ -57,6 +57,7 @@ the tests, lists the interesting edge cases, and ends with exercises.
 |---|---|---|
 | [2.1 Logic gates: the sigmoid and cross-entropy](docs/part-2-classification/2.1-logic-gates.md) | AND, OR, NAND, NOT from truth tables; deriving the sigmoid's derivative; why XOR fails | `dl train logistic --gate and` |
 | [2.2 Two groups of points: boundaries and probabilities](docs/part-2-classification/2.2-two-clusters.md) | Two overlapping Gaussian clouds; the best possible (Bayes) classifier, calibration, unbalanced classes, outliers | `dl train clusters` |
+| [2.3 Real data: flowers and tumors](docs/part-2-classification/2.3-flowers-and-tumors.md) | Iris flowers and breast cancer biopsies; confusion matrix, precision and recall, thresholds, ROC curve, correlated weights, a class in the middle | `dl train breast-cancer` |
 
 Later parts follow the [roadmap](#roadmap). The [docs](docs/README.md) folder has the same list.
 
@@ -95,10 +96,10 @@ ONNX checker, and tests run it in ONNX Runtime to compare the results with our o
 | `libs/neural-network` | `Parameter` (a value tensor + its gradient), layers (`Dense`, the `Sigmoid` activation) with hand-written `backward()` |
 | `libs/loss-function` | Loss functions and their gradients (`mean_squared_error`, `binary_cross_entropy`) |
 | `libs/optimizer` | Optimizers (`StochasticGradientDescent`) |
-| `libs/data` | `Dataset` (inputs and targets as matrices), generators `make_linear`, `make_sine`, `make_logic_gate` and `make_gaussian_clusters`, feature `Standardization`, `PolynomialFeatures` (power, Legendre, Chebyshev), `read_numeric_csv`, `load_california_housing`, `split_dataset` |
+| `libs/data` | `Dataset` (inputs and targets as matrices), generators `make_linear`, `make_sine`, `make_logic_gate` and `make_gaussian_clusters`, feature `Standardization`, `PolynomialFeatures` (power, Legendre, Chebyshev), `read_numeric_csv` and `read_csv`, the real datasets `load_california_housing`, `load_iris` and `load_breast_cancer`, `split_dataset` |
 | `libs/serialization` | safetensors reader/writer |
 | `libs/onnx` | `ModelBuilder`: builds, checks and saves ONNX graphs (wraps protobuf) |
-| `libs/models` | Per model: training recipe, checkpoint save/load, ONNX export; the exact least-squares solver, polynomial regression, `fit_linear_regression` (standardize, fit, fold back) and `regression_metrics` |
+| `libs/models` | Per model: training recipe, checkpoint save/load, ONNX export; the exact least-squares solver, polynomial regression, `fit_linear_regression` (standardize, fit, fold back), `regression_metrics` and `classification_metrics` (confusion matrix, ROC curve) |
 | `libs/plot` | SVG line and scatter charts, used by `dl figures` for the images in `docs/images/` |
 | `apps/deep-learning` | CLI `deep-learning` (+ symlink alias `dl`): `train` / `predict` / `export <model>`, one file per model in `src/commands/`; `figures` |
 | `scripts` | `build.sh`, and `download_*.sh` for real data sets (into the git-ignored `data/`) |
@@ -230,10 +231,12 @@ loss, classification instead of regression.
   → one 0/1 output. They're linearly separable, so one neuron learns them exactly.
 - ✅ **[Separate two groups of points](docs/part-2-classification/2.2-two-clusters.md):** given 2D points from two clusters, predict which cluster a
   new point belongs to. The neuron learns a straight boundary line.
-- **Recognize a flower:** from four measurements of a petal and sepal, tell whether an iris is
-  *setosa* or not (Iris dataset, 150 flowers).
-- **Predict admission:** from two exam scores, predict the probability that a student gets
-  admitted.
+- ✅ **[Recognize a flower](docs/part-2-classification/2.3-flowers-and-tumors.md):** from four measurements of a petal and sepal, tell whether an iris is
+  *setosa* or not (Iris dataset, 150 flowers), then the two species that overlap, and the one
+  in the middle that a single line can't cut off.
+- ✅ **[Diagnose a tumor](docs/part-2-classification/2.3-flowers-and-tumors.md):** from 30 measurements of cell nuclei in a biopsy image, predict
+  whether a breast tumor is malignant (Wisconsin breast cancer dataset, 569 tumors). Missing a
+  cancer is worse than a false alarm: precision, recall, choosing the threshold, ROC curves.
 - **Is a movie review positive or negative? (sentiment analysis, part 1):** turn each of the
   50,000 IMDB reviews into word counts (a "bag of words": tokenize, build a vocabulary, one input
   per word) and classify it with one sigmoid neuron. A linear model already gets close to 90% of

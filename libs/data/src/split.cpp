@@ -52,8 +52,12 @@ DatasetSplit split_dataset(const Dataset& dataset, Scalar test_fraction,
     std::iota(order.begin(), order.end(), Index{0});
     std::ranges::shuffle(order, random_number_generator.engine());
     const std::span<const Index> all{order};
-    return {.training = select_samples(dataset, all.subspan(test_samples)),
-            .test = select_samples(dataset, all.first(test_samples))};
+    const std::span<const Index> training = all.subspan(test_samples);
+    const std::span<const Index> test = all.first(test_samples);
+    return {.training = select_samples(dataset, training),
+            .test = select_samples(dataset, test),
+            .training_indices = {training.begin(), training.end()},
+            .test_indices = {test.begin(), test.end()}};
 }
 
 } // namespace dl::data

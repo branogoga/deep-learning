@@ -8,4 +8,6 @@ dl_add_library(data
         src/split.cpp
         src/logic_gates.cpp
         src/clusters.cpp
+        src/iris.cpp
+        src/breast_cancer.cpp
     DEPS dl::core dl::tensor)

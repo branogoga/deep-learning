@@ -29,6 +29,9 @@ build instructions are in the [main README](../README.md).
 2. [Two groups of points: boundaries and probabilities](part-2-classification/2.2-two-clusters.md):
    overlapping Gaussian clouds, the best possible (Bayes) classifier, calibration, unbalanced
    classes, outliers, and why least squares is the wrong tool for labels.
+3. [Real data: flowers and tumors](part-2-classification/2.3-flowers-and-tumors.md): iris
+   flowers and breast cancer; the confusion matrix, precision, recall, thresholds and base rates,
+   ROC curves, reading correlated weights, and a class one line can't cut off.
 
 Later parts follow the [roadmap](../README.md#roadmap).
 

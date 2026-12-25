@@ -1,6 +1,7 @@
 #pragma once
 
 #include <span>
+#include <vector>
 
 #include "dl/core/random_number_generator.hpp"
 #include "dl/data/dataset.hpp"
@@ -14,6 +15,9 @@ namespace dl::data {
 struct DatasetSplit {
     Dataset training;
     Dataset test;
+    /// Which rows of the original dataset went where, in the order of the parts' samples.
+    std::vector<Index> training_indices{};
+    std::vector<Index> test_indices{};
 };
 
 /// Shuffles the samples, then puts round(test_fraction * samples) of them into the test set and

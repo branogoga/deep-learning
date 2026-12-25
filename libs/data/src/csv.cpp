@@ -70,14 +70,68 @@ Tensor parse_numeric_csv(std::string_view text) {
     return Tensor({rows, columns}, std::move(values));
 }
 
-Tensor read_numeric_csv(const std::filesystem::path& path) {
+namespace {
+
+std::string read_file(const std::filesystem::path& path) {
     std::ifstream file(path, std::ios::binary);
     if (!file) {
         throw std::runtime_error(std::format("cannot read '{}'", path.string()));
     }
     std::ostringstream contents;
     contents << file.rdbuf();
-    return parse_numeric_csv(contents.str());
+    return contents.str();
+}
+
+} // namespace
+
+Tensor read_numeric_csv(const std::filesystem::path& path) {
+    return parse_numeric_csv(read_file(path));
+}
+
+CsvRows parse_csv(std::string_view text) {
+    CsvRows rows;
+    Index line_number = 0;
+    while (!text.empty()) {
+        const std::size_t end_of_line = text.find('\n');
+        std::string_view line = trim(text.substr(0, end_of_line));
+        text.remove_prefix(end_of_line == std::string_view::npos ? text.size() : end_of_line + 1);
+        ++line_number;
+        if (line.empty()) {
+            continue;
+        }
+        std::vector<std::string> fields;
+        while (true) {
+            const std::size_t comma = line.find(',');
+            fields.emplace_back(trim(line.substr(0, comma)));
+            if (comma == std::string_view::npos) {
+                break;
+            }
+            line.remove_prefix(comma + 1);
+        }
+        if (!rows.empty() && fields.size() != rows.front().size()) {
+            throw std::invalid_argument(std::format("CSV line {}: {} fields, expected {}",
+                                                    line_number, fields.size(),
+                                                    rows.front().size()));
+        }
+        rows.push_back(std::move(fields));
+    }
+    if (rows.empty()) {
+        throw std::invalid_argument("CSV: no rows");
+    }
+    return rows;
+}
+
+CsvRows read_csv(const std::filesystem::path& path) {
+    return parse_csv(read_file(path));
+}
+
+Scalar parse_csv_number(std::string_view field, Index row) {
+    Scalar value{};
+    const auto [end, error] = std::from_chars(field.data(), field.data() + field.size(), value);
+    if (field.empty() || error != std::errc{} || end != field.data() + field.size()) {
+        throw std::invalid_argument(std::format("CSV row {}: '{}' is not a number", row, field));
+    }
+    return value;
 }
 
 } // namespace dl::data

@@ -41,6 +41,19 @@ TEST(SplitDataset, PartsHaveTheRightSizesAndTogetherHoldEverySampleOnce) {
     }
 }
 
+TEST(SplitDataset, RecordsWhereEveryRowCameFrom) {
+    RandomNumberGenerator random_number_generator{2};
+    const DatasetSplit split = split_dataset(numbered(30), 0.3F, random_number_generator);
+    ASSERT_EQ(split.training_indices.size(), split.training.size());
+    ASSERT_EQ(split.test_indices.size(), split.test.size());
+    for (Index i = 0; i < split.test.size(); ++i) {
+        EXPECT_EQ(split.test.inputs[i], static_cast<Scalar>(split.test_indices[i]));
+    }
+    for (Index i = 0; i < split.training.size(); ++i) {
+        EXPECT_EQ(split.training.inputs[i], static_cast<Scalar>(split.training_indices[i]));
+    }
+}
+
 TEST(SplitDataset, ShufflesDeterministically) {
     RandomNumberGenerator first{7};
     RandomNumberGenerator second{7};
