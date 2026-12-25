@@ -233,6 +233,13 @@ loss, classification instead of regression.
   *setosa* or not (Iris dataset, 150 flowers).
 - **Predict admission:** from two exam scores, predict the probability that a student gets
   admitted.
+- **Is a movie review positive or negative? (sentiment analysis, part 1):** turn each of the
+  50,000 IMDB reviews into word counts (a "bag of words": tokenize, build a vocabulary, one input
+  per word) and classify it with one sigmoid neuron. A linear model already gets close to 90% of
+  the reviews right, and its weights are readable: "excellent" pushes toward positive, "waste"
+  toward negative. Tens of thousands of inputs for 25,000 training reviews make it a real test
+  of regularization. The same data returns in stage 4 and branches A and B, so every new
+  architecture is measured on the same task.
 - **Where it fails, XOR:** output 1 when exactly one input is 1. No straight line separates these
   cases, so one neuron can't learn it. That motivates hidden layers.
 
@@ -248,6 +255,9 @@ softmax + cross-entropy for several classes, mini-batches.
   network can separate (as in TensorFlow Playground).
 - **Identify the iris species:** from the four flower measurements, choose one of three species
   (multi-class classification).
+- **Sentiment analysis, part 2:** the IMDB word counts again, now with a hidden layer. Expect a
+  small gain at most: word counts are nearly linearly separable already, and a bag of words has
+  thrown away the word order that a deeper model could use.
 - **Predict the next value of a series:** from the last N values, predict the next one. First a
   noisy sine wave, then real seasonal data such as monthly airline passengers or daily
   temperatures.
@@ -311,6 +321,9 @@ clipping.
 - **Forecast a time series:** predict the next values of the sine wave and of the airline
   passenger series with a network that carries memory from step to step, and compare with the
   stage 4 sliding-window MLP.
+- **Sentiment analysis, part 3:** read each IMDB review word by word with an LSTM, so word order
+  counts: "not good" is no longer "good" plus "not". Compare with the bag-of-words models of
+  stages 3 and 4.
 - **Generate text character by character:** train on Shakespeare's plays (tiny Shakespeare,
   about 1 MB of text) to predict the next character, then let it write new "Shakespeare".
 
@@ -328,8 +341,9 @@ which other tokens to combine.
 - **Translate a date format:** "March 3, 2021" → "2021-03-03", in many written forms. A small
   sequence-to-sequence task for an encoder and a decoder connected by cross-attention, the
   design of the original machine-translation transformer.
-- **Decide whether a review is positive or negative:** sentiment classification of 50,000 IMDB
-  movie reviews with a transformer encoder.
+- **Decide whether a review is positive or negative (sentiment analysis, part 4):** the IMDB
+  reviews with a transformer encoder, compared with the bag-of-words models (stages 3 and 4)
+  and the LSTM (branch A). Attention maps show which words decided the verdict.
 - **A small GPT:** a character-level decoder-only transformer (about 1–10 million weights)
   trained on tiny Shakespeare to predict the next character, then sampled to write new text. If
   branch A is done, compare: the same task, solved with attention instead of recurrence. This is
