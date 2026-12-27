@@ -1,0 +1,203 @@
+#include "dl/tensor/sparse_matrix.hpp"
+
+#include <format>
+#include <stdexcept>
+#include <utility>
+
+namespace dl {
+
+namespace {
+
+void require_matrix(const Tensor& tensor, const char* caller) {
+    if (tensor.rank() != 2) {
+        throw std::invalid_argument(
+            std::format("{}: expected a rank-2 tensor, got {}", caller, to_string(tensor.shape())));
+    }
+}
+
+} // namespace
+
+SparseMatrix::SparseMatrix(Index rows, Index columns)
+    : shape_{rows, columns}, row_offsets_(rows + 1, Index{0}) {}
+
+SparseMatrix SparseMatrix::from_dense(const Tensor& dense) {
+    require_matrix(dense, "SparseMatrix::from_dense");
+    SparseMatrix matrix(dense.dim(0), dense.dim(1));
+    for (Index row = 0; row < matrix.rows(); ++row) {
+        for (Index column = 0; column < matrix.columns(); ++column) {
+            if (const Scalar value = dense(row, column); value != Scalar{0}) {
+                matrix.columns_.push_back(column);
+                matrix.values_.push_back(value);
+            }
+        }
+        matrix.row_offsets_[row + 1] = matrix.values_.size();
+    }
+    return matrix;
+}
+
+SparseMatrix SparseMatrix::from_entries(Index rows, Index columns,
+                                        std::vector<SparseEntry> entries) {
+    for (const SparseEntry& entry : entries) {
+        if (entry.row >= rows || entry.column >= columns) {
+            throw std::out_of_range(
+                std::format("SparseMatrix::from_entries: entry ({}, {}) outside [{}, {}]",
+                            entry.row, entry.column, rows, columns));
+        }
+    }
+    std::ranges::stable_sort(entries, [](const SparseEntry& first, const SparseEntry& second) {
+        return first.row != second.row ? first.row < second.row : first.column < second.column;
+    });
+
+    SparseMatrix matrix(rows, columns);
+    matrix.columns_.reserve(entries.size());
+    matrix.values_.reserve(entries.size());
+    Index next = 0;
+    for (Index row = 0; row < rows; ++row) {
+        while (next < entries.size() && entries[next].row == row) {
+            // Add up every entry at this position, then store the sum unless it is 0.
+            const Index column = entries[next].column;
+            Scalar sum = 0;
+            for (; next < entries.size() && entries[next].row == row &&
+                   entries[next].column == column;
+                 ++next) {
+                sum += entries[next].value;
+            }
+            if (sum != Scalar{0}) {
+                matrix.columns_.push_back(column);
+                matrix.values_.push_back(sum);
+            }
+        }
+        matrix.row_offsets_[row + 1] = matrix.values_.size();
+    }
+    return matrix;
+}
+
+Index SparseMatrix::dim(Index axis) const {
+    if (axis >= 2) {
+        throw std::out_of_range(std::format("SparseMatrix::dim: axis {} of a matrix", axis));
+    }
+    return shape_[axis];
+}
+
+double SparseMatrix::density() const noexcept {
+    const double positions = static_cast<double>(rows()) * static_cast<double>(columns());
+    return positions == 0 ? 0.0 : static_cast<double>(non_zeros()) / positions;
+}
+
+Tensor SparseMatrix::to_dense() const {
+    Tensor dense({rows(), columns()});
+    for (Index row = 0; row < rows(); ++row) {
+        const auto row_columns_span = row_columns(row);
+        const auto row_values_span = row_values(row);
+        for (Index i = 0; i < row_columns_span.size(); ++i) {
+            dense(row, row_columns_span[i]) = row_values_span[i];
+        }
+    }
+    return dense;
+}
+
+Tensor matmul(const SparseMatrix& a, const Tensor& b) {
+    require_matrix(b, "matmul");
+    if (b.dim(0) != a.columns()) {
+        throw std::invalid_argument(std::format("matmul: inner dimensions differ: {} * {}",
+                                                to_string(a.shape()), to_string(b.shape())));
+    }
+    const Index n = b.dim(1);
+    Tensor out = Tensor::zeros({a.rows(), n});
+    // The dense matmul's i-p-j order, visiting only the p where a(i, p) is not 0.
+    for (Index i = 0; i < a.rows(); ++i) {
+        const auto columns = a.row_columns(i);
+        const auto values = a.row_values(i);
+        for (Index entry = 0; entry < columns.size(); ++entry) {
+            const Index p = columns[entry];
+            const Scalar a_ip = values[entry];
+            for (Index j = 0; j < n; ++j) {
+                out(i, j) += a_ip * b(p, j);
+            }
+        }
+    }
+    return out;
+}
+
+Tensor matmul(const Tensor& a, const SparseMatrix& b) {
+    require_matrix(a, "matmul");
+    if (a.dim(1) != b.rows()) {
+        throw std::invalid_argument(std::format("matmul: inner dimensions differ: {} * {}",
+                                                to_string(a.shape()), to_string(b.shape())));
+    }
+    Tensor out = Tensor::zeros({a.dim(0), b.columns()});
+    // i-p-j as in the dense matmul; for each p only the j where b(p, j) is not 0.
+    for (Index i = 0; i < a.dim(0); ++i) {
+        for (Index p = 0; p < b.rows(); ++p) {
+            const Scalar a_ip = a(i, p);
+            const auto columns = b.row_columns(p);
+            const auto values = b.row_values(p);
+            for (Index entry = 0; entry < columns.size(); ++entry) {
+                out(i, columns[entry]) += a_ip * values[entry];
+            }
+        }
+    }
+    return out;
+}
+
+SparseMatrix transpose(const SparseMatrix& matrix) {
+    std::vector<SparseEntry> entries;
+    entries.reserve(matrix.non_zeros());
+    for (Index row = 0; row < matrix.rows(); ++row) {
+        const auto columns = matrix.row_columns(row);
+        const auto values = matrix.row_values(row);
+        for (Index entry = 0; entry < columns.size(); ++entry) {
+            entries.push_back({.row = columns[entry], .column = row, .value = values[entry]});
+        }
+    }
+    return SparseMatrix::from_entries(matrix.columns(), matrix.rows(), std::move(entries));
+}
+
+SparseMatrix select_rows(const SparseMatrix& matrix, std::span<const Index> indices) {
+    std::vector<SparseEntry> entries;
+    for (Index row = 0; row < indices.size(); ++row) {
+        if (indices[row] >= matrix.rows()) {
+            throw std::out_of_range(std::format("select_rows: row {} of a matrix with {} rows",
+                                                indices[row], matrix.rows()));
+        }
+        const auto columns = matrix.row_columns(indices[row]);
+        const auto values = matrix.row_values(indices[row]);
+        for (Index entry = 0; entry < columns.size(); ++entry) {
+            entries.push_back({.row = row, .column = columns[entry], .value = values[entry]});
+        }
+    }
+    return SparseMatrix::from_entries(indices.size(), matrix.columns(), std::move(entries));
+}
+
+Tensor select_rows(const Tensor& matrix, std::span<const Index> indices) {
+    require_matrix(matrix, "select_rows");
+    const Index columns = matrix.dim(1);
+    Tensor result({indices.size(), columns});
+    for (Index row = 0; row < indices.size(); ++row) {
+        if (indices[row] >= matrix.dim(0)) {
+            throw std::out_of_range(std::format("select_rows: row {} of a matrix with {} rows",
+                                                indices[row], matrix.dim(0)));
+        }
+        for (Index column = 0; column < columns; ++column) {
+            result(row, column) = matrix(indices[row], column);
+        }
+    }
+    return result;
+}
+
+std::string to_string(const SparseMatrix& matrix) {
+    std::string text =
+        std::format("sparse {}, {} non-zeros", to_string(matrix.shape()), matrix.non_zeros());
+    const char* separator = ": ";
+    for (Index row = 0; row < matrix.rows(); ++row) {
+        const auto columns = matrix.row_columns(row);
+        const auto values = matrix.row_values(row);
+        for (Index entry = 0; entry < columns.size(); ++entry) {
+            text += std::format("{}({}, {}) {}", separator, row, columns[entry], values[entry]);
+            separator = ", ";
+        }
+    }
+    return text;
+}
+
+} // namespace dl

@@ -292,5 +292,58 @@ TEST(LogisticRegression, OnnxRuntimeMatchesPrediction) {
     std::filesystem::remove(path);
 }
 
+TEST(LogisticRegression, SparseInputsTrainExactlyLikeDenseOnes) {
+    // 300 samples with 40 inputs, about 10% of them not 0 (like word counts). The label is 1
+    // when the first ten inputs add up to more than the next ten.
+    RandomNumberGenerator random_number_generator{17};
+    data::Dataset dense{.inputs = Tensor({300, 40}), .targets = Tensor({300, 1})};
+    for (Index sample = 0; sample < 300; ++sample) {
+        Scalar balance = 0;
+        for (Index input = 0; input < 40; ++input) {
+            if (random_number_generator.uniform(0, 1) < 0.1F) {
+                const Scalar count = std::floor(random_number_generator.uniform(1, 4));
+                dense.inputs(sample, input) = count;
+                balance += input < 10 ? count : input < 20 ? -count : Scalar{0};
+            }
+        }
+        dense.targets[sample] = balance > 0 ? Scalar{1} : Scalar{0};
+    }
+    const data::SparseDataset sparse{.inputs = SparseMatrix::from_dense(dense.inputs),
+                                     .targets = dense.targets};
+    ASSERT_LT(sparse.inputs.density(), 0.15);
+
+    const TrainingConfiguration configuration{
+        .epochs = 200, .learning_rate = 0.5F, .l2_regularization = 0.001F};
+    std::vector<EpochReport> dense_reports;
+    std::vector<EpochReport> sparse_reports;
+    neural_network::Dense dense_layer(40, 1);
+    neural_network::Dense sparse_layer(40, 1);
+    (void)train_logistic_regression(
+        dense_layer, dense, configuration, ClassificationLoss::cross_entropy,
+        [&](const EpochReport& report) { dense_reports.push_back(report); });
+    (void)train_logistic_regression(
+        sparse_layer, sparse, configuration, ClassificationLoss::cross_entropy,
+        [&](const EpochReport& report) { sparse_reports.push_back(report); });
+
+    // Bit for bit, every epoch: same products, same order, only the zeros skipped.
+    ASSERT_EQ(sparse_reports.size(), dense_reports.size());
+    for (Index epoch = 0; epoch < dense_reports.size(); ++epoch) {
+        EXPECT_EQ(sparse_reports[epoch].loss, dense_reports[epoch].loss) << "epoch " << epoch + 1;
+        EXPECT_EQ(sparse_reports[epoch].accuracy, dense_reports[epoch].accuracy);
+    }
+    EXPECT_EQ(sparse_layer.weight().value, dense_layer.weight().value);
+    EXPECT_EQ(sparse_layer.bias().value, dense_layer.bias().value);
+    EXPECT_EQ(predict_probabilities(sparse_layer, sparse.inputs),
+              predict_probabilities(dense_layer, dense.inputs));
+    EXPECT_EQ(evaluate_logistic_regression(sparse_layer, sparse),
+              evaluate_logistic_regression(dense_layer, dense));
+    // And it learned the rule: the first ten weights positive, the next ten negative.
+    EXPECT_GT(
+        classification_accuracy(predict_probabilities(sparse_layer, sparse.inputs), sparse.targets),
+        0.9F);
+    EXPECT_GT(sparse_layer.weight().value(0, 0), 0);
+    EXPECT_LT(sparse_layer.weight().value(0, 10), 0);
+}
+
 } // namespace
 } // namespace dl::models

@@ -181,6 +181,47 @@ TEST(Dense, RejectsBadShapes) {
     EXPECT_THROW((void)layer.forward(Tensor({3})), std::invalid_argument);    // not a batch
     EXPECT_THROW(layer.backward(Tensor({4, 3}), Tensor({5, 2})), std::invalid_argument);
     EXPECT_THROW(layer.backward(Tensor({4, 3}), Tensor({4, 3})), std::invalid_argument);
+    EXPECT_THROW((void)layer.forward(SparseMatrix(4, 2)), std::invalid_argument);
+    EXPECT_THROW(layer.accumulate_gradients(SparseMatrix(4, 3), Tensor({5, 2})),
+                 std::invalid_argument);
+}
+
+TEST(Dense, SparseInputsGiveExactlyTheDenseResults) {
+    RandomNumberGenerator random_number_generator{3};
+    // 6 samples, 10 inputs, mostly zeros (one row entirely).
+    Tensor dense_inputs({6, 10});
+    for (Index sample = 0; sample < 5; ++sample) {
+        for (Index input = sample; input < 10; input += 4) {
+            dense_inputs(sample, input) = random_number_generator.uniform(-1, 1);
+        }
+    }
+    dense_inputs(1, 9) = 0; // now input 9 is 0 in every sample
+    const SparseMatrix sparse_inputs = SparseMatrix::from_dense(dense_inputs);
+    const Tensor output_gradient({6, 2}, {1, -2, 0.5F, 0, 3, 1, -1, -1, 2, 0.25F, 0, 4});
+
+    Dense dense_layer = Dense::random(10, 2, random_number_generator);
+    Dense sparse_layer = dense_layer;
+    EXPECT_EQ(sparse_layer.forward(sparse_inputs), dense_layer.forward(dense_inputs));
+
+    (void)dense_layer.backward(dense_inputs, output_gradient);
+    sparse_layer.accumulate_gradients(sparse_inputs, output_gradient);
+    EXPECT_EQ(sparse_layer.weight().gradient, dense_layer.weight().gradient);
+    EXPECT_EQ(sparse_layer.bias().gradient, dense_layer.bias().gradient);
+    // An input that is 0 in every sample gets no gradient.
+    EXPECT_EQ(sparse_layer.weight().gradient(0, 9), 0);
+    EXPECT_EQ(sparse_layer.weight().gradient(1, 9), 0);
+}
+
+TEST(Dense, AccumulateGradientsIsBackwardWithoutTheInputGradient) {
+    RandomNumberGenerator random_number_generator{5};
+    Dense first = Dense::random(3, 2, random_number_generator);
+    Dense second = first;
+    const Tensor inputs({4, 3}, {1, 2, 3, 0, -1, 2, 0.5F, 0.5F, 0, 2, 2, -2});
+    const Tensor output_gradient({4, 2}, {1, 0, -1, 2, 0.5F, 0.5F, 3, -3});
+    (void)first.backward(inputs, output_gradient);
+    second.accumulate_gradients(inputs, output_gradient);
+    EXPECT_EQ(second.weight().gradient, first.weight().gradient);
+    EXPECT_EQ(second.bias().gradient, first.bias().gradient);
 }
 
 } // namespace

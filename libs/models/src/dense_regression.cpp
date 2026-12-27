@@ -10,24 +10,6 @@
 
 namespace dl::models {
 
-namespace detail {
-
-void require_matching(const neural_network::Dense& layer, const data::Dataset& data,
-                      const char* caller) {
-    if (data.size() == 0 || data.targets.rank() != 2 || data.targets.dim(0) != data.size()) {
-        throw std::invalid_argument(
-            std::format("{}: dataset is empty or inputs {} and targets {} disagree", caller,
-                        to_string(data.inputs.shape()), to_string(data.targets.shape())));
-    }
-    if (data.features() != layer.inputs() || data.outputs() != layer.outputs()) {
-        throw std::invalid_argument(
-            std::format("{}: dataset has {} features and {} outputs, layer expects {} and {}",
-                        caller, data.features(), data.outputs(), layer.inputs(), layer.outputs()));
-    }
-}
-
-} // namespace detail
-
 using detail::require_matching;
 
 TrainResult train_dense_regression(neural_network::Dense& layer, const data::Dataset& data,
@@ -52,8 +34,8 @@ TrainResult train_dense_regression(neural_network::Dense& layer, const data::Dat
 
         // Backward
         layer.zero_gradient();
-        layer.backward(data.inputs,
-                       loss_function::mean_squared_error_gradient(predictions, data.targets));
+        layer.accumulate_gradients(
+            data.inputs, loss_function::mean_squared_error_gradient(predictions, data.targets));
         if (configuration.l2_regularization > Scalar{0}) {
             // d/dw of l2 * w^2 is 2 * l2 * w (weights only, not the bias).
             layer.weight().gradient +=

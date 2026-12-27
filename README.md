@@ -93,11 +93,11 @@ ONNX checker, and tests run it in ONNX Runtime to compare the results with our o
 | Path | Contents |
 |---|---|
 | `libs/core` | `Scalar`/`Index` types, seeded `RandomNumberGenerator` (header-only) |
-| `libs/tensor` | Row-major N-d `Tensor`, elementwise ops, `matmul`, `transpose` |
-| `libs/neural-network` | `Parameter` (a value tensor + its gradient), layers (`Dense`, the `Sigmoid` activation) with hand-written `backward()` |
+| `libs/tensor` | Row-major N-d `Tensor`, elementwise ops, `matmul`, `transpose`; `SparseMatrix` (compressed sparse rows) for data that is mostly zeros, usable wherever a dense batch is |
+| `libs/neural-network` | `Parameter` (a value tensor + its gradient), layers (`Dense`, the `Sigmoid` activation) with hand-written `backward()`; `Dense` also takes sparse inputs |
 | `libs/loss-function` | Loss functions and their gradients (`mean_squared_error`, `binary_cross_entropy`) |
 | `libs/optimizer` | Optimizers (`StochasticGradientDescent`) |
-| `libs/data` | `Dataset` (inputs and targets as matrices), generators `make_linear`, `make_sine`, `make_logic_gate` and `make_gaussian_clusters`, feature `Standardization`, `PolynomialFeatures` (power, Legendre, Chebyshev), `read_numeric_csv` and `read_csv`, the real datasets `load_california_housing`, `load_iris` and `load_breast_cancer`, `split_dataset` |
+| `libs/data` | `Dataset` (inputs and targets as matrices; `SparseDataset` for sparse inputs), generators `make_linear`, `make_sine`, `make_logic_gate` and `make_gaussian_clusters`, feature `Standardization`, `PolynomialFeatures` (power, Legendre, Chebyshev), `read_numeric_csv` and `read_csv`, the real datasets `load_california_housing`, `load_iris` and `load_breast_cancer`, `split_dataset` |
 | `libs/serialization` | safetensors reader/writer |
 | `libs/onnx` | `ModelBuilder`: builds, checks and saves ONNX graphs (wraps protobuf) |
 | `libs/models` | Per model: training recipe, checkpoint save/load, ONNX export; the exact least-squares solver, polynomial regression, `fit_linear_regression` (standardize, fit, fold back), `regression_metrics` and `classification_metrics` (confusion matrix, ROC curve) |

@@ -1,0 +1,131 @@
+#include "dl/tensor/sparse_matrix.hpp"
+
+#include <stdexcept>
+#include <vector>
+
+#include <gtest/gtest.h>
+
+#include "dl/core/random_number_generator.hpp"
+
+namespace dl {
+namespace {
+
+// The example from the header:
+//     [ 0  2  0  0 ]
+//     [ 0  0  0  0 ]
+//     [ 1  0  0  3 ]
+const Tensor kDense({3, 4}, {0, 2, 0, 0, 0, 0, 0, 0, 1, 0, 0, 3});
+
+/// A rows x columns matrix where about `density` of the values are not 0.
+Tensor random_sparse_dense(Index rows, Index columns, Scalar density,
+                           RandomNumberGenerator& random_number_generator) {
+    Tensor matrix({rows, columns});
+    for (Scalar& value : matrix.data()) {
+        if (random_number_generator.uniform(0, 1) < density) {
+            value = random_number_generator.uniform(-2, 2);
+        }
+    }
+    return matrix;
+}
+
+Tensor random_dense(Index rows, Index columns, RandomNumberGenerator& random_number_generator) {
+    return random_sparse_dense(rows, columns, 1.0F, random_number_generator);
+}
+
+TEST(SparseMatrix, StoresOnlyTheNonZeros) {
+    const SparseMatrix matrix = SparseMatrix::from_dense(kDense);
+    EXPECT_EQ(matrix.shape(), (Tensor::Shape{3, 4}));
+    EXPECT_EQ(matrix.rank(), 2U);
+    EXPECT_EQ(matrix.non_zeros(), 3U);
+    EXPECT_DOUBLE_EQ(matrix.density(), 0.25);
+    EXPECT_FLOAT_EQ(matrix(0, 1), 2);
+    EXPECT_FLOAT_EQ(matrix(2, 0), 1);
+    EXPECT_FLOAT_EQ(matrix(2, 3), 3);
+    EXPECT_FLOAT_EQ(matrix(0, 0), 0);
+    EXPECT_FLOAT_EQ(matrix(1, 2), 0);
+    // Row 1 is empty, row 2 holds columns 0 and 3.
+    EXPECT_TRUE(matrix.row_columns(1).empty());
+    EXPECT_EQ(std::vector<Index>(matrix.row_columns(2).begin(), matrix.row_columns(2).end()),
+              (std::vector<Index>{0, 3}));
+    EXPECT_EQ(matrix.to_dense(), kDense);
+    EXPECT_EQ(to_string(matrix), "sparse [3, 4], 3 non-zeros: (0, 1) 2, (2, 0) 1, (2, 3) 3");
+}
+
+TEST(SparseMatrix, EntriesInAnyOrderAreSortedAndAddedUp) {
+    const SparseMatrix matrix = SparseMatrix::from_entries(3, 4,
+                                                           {{.row = 2, .column = 3, .value = 1},
+                                                            {.row = 0, .column = 1, .value = 2},
+                                                            {.row = 2, .column = 0, .value = 1},
+                                                            {.row = 2, .column = 3, .value = 2},
+                                                            {.row = 1, .column = 1, .value = 5},
+                                                            {.row = 1, .column = 1, .value = -5}});
+    // (2, 3) adds up to 3; (1, 1) adds up to 0 and isn't stored.
+    EXPECT_EQ(matrix, SparseMatrix::from_dense(kDense));
+    EXPECT_THROW((void)SparseMatrix::from_entries(3, 4, {{.row = 3, .column = 0, .value = 1}}),
+                 std::out_of_range);
+    EXPECT_THROW((void)SparseMatrix::from_entries(3, 4, {{.row = 0, .column = 4, .value = 1}}),
+                 std::out_of_range);
+}
+
+TEST(SparseMatrix, EmptyShapesWork) {
+    const SparseMatrix zeros(2, 5);
+    EXPECT_EQ(zeros.non_zeros(), 0U);
+    EXPECT_EQ(zeros.to_dense(), Tensor({2, 5}));
+    const SparseMatrix no_rows(0, 3);
+    EXPECT_EQ(matmul(no_rows, Tensor({3, 2})).shape(), (Tensor::Shape{0, 2}));
+    EXPECT_DOUBLE_EQ(SparseMatrix{}.density(), 0.0);
+    EXPECT_THROW((void)SparseMatrix::from_dense(Tensor({2, 2, 2})), std::invalid_argument);
+}
+
+TEST(SparseMatrix, ProductsEqualTheDenseOnesBitForBit) {
+    RandomNumberGenerator random_number_generator{7};
+    const Tensor sparse_as_dense = random_sparse_dense(20, 30, 0.1F, random_number_generator);
+    const SparseMatrix sparse = SparseMatrix::from_dense(sparse_as_dense);
+    const Tensor right = random_dense(30, 4, random_number_generator);
+    const Tensor left = random_dense(5, 20, random_number_generator);
+    // EXPECT_EQ, not EXPECT_NEAR: the same products are added in the same order.
+    EXPECT_EQ(matmul(sparse, right), matmul(sparse_as_dense, right));
+    EXPECT_EQ(matmul(left, sparse), matmul(left, sparse_as_dense));
+}
+
+TEST(SparseMatrix, ProductsRejectMismatchedShapes) {
+    const SparseMatrix sparse = SparseMatrix::from_dense(kDense); // [3, 4]
+    EXPECT_THROW((void)matmul(sparse, Tensor({3, 2})), std::invalid_argument);
+    EXPECT_THROW((void)matmul(Tensor({2, 4}), sparse), std::invalid_argument);
+    EXPECT_THROW((void)matmul(sparse, Tensor({4})), std::invalid_argument);
+}
+
+TEST(SparseMatrix, TransposeAndSelectRowsMatchTheDenseOnes) {
+    RandomNumberGenerator random_number_generator{11};
+    const Tensor dense = random_sparse_dense(8, 6, 0.3F, random_number_generator);
+    const SparseMatrix sparse = SparseMatrix::from_dense(dense);
+    EXPECT_EQ(transpose(sparse).to_dense(), transpose(dense));
+
+    const std::vector<Index> rows{5, 0, 5, 7};
+    EXPECT_EQ(select_rows(sparse, rows).to_dense(), select_rows(dense, rows));
+    const std::vector<Index> past_the_end{8};
+    EXPECT_THROW((void)select_rows(sparse, past_the_end), std::out_of_range);
+    EXPECT_THROW((void)select_rows(dense, past_the_end), std::out_of_range);
+}
+
+TEST(SparseMatrix, HandlesSizesADenseTensorCouldNot) {
+    // 20,000 x 100,000 is 2 billion positions (8 GB as floats). With 50 values per row the
+    // sparse matrix holds a million, and a product with a weight column is quick.
+    constexpr Index rows = 20'000;
+    constexpr Index columns = 100'000;
+    std::vector<SparseEntry> entries;
+    for (Index row = 0; row < rows; ++row) {
+        for (Index k = 0; k < 50; ++k) {
+            entries.push_back(
+                {.row = row, .column = (row * 7919 + k * 1999) % columns, .value = 1});
+        }
+    }
+    const SparseMatrix matrix = SparseMatrix::from_entries(rows, columns, std::move(entries));
+    EXPECT_EQ(matrix.non_zeros(), rows * 50);
+    const Tensor sums = matmul(matrix, Tensor({columns, 1}, 1.0F));
+    EXPECT_FLOAT_EQ(sums(0, 0), 50);
+    EXPECT_FLOAT_EQ(sums(rows - 1, 0), 50);
+}
+
+} // namespace
+} // namespace dl

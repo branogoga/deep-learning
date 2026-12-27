@@ -21,8 +21,8 @@ namespace {
 constexpr const char* kModelName = "logistic";
 constexpr const char* kFormatVersion = "1";
 
-void require_probability_targets(const data::Dataset& data, const char* caller) {
-    for (const Scalar target : data.targets.data()) {
+void require_probability_targets(const Tensor& targets, const char* caller) {
+    for (const Scalar target : targets.data()) {
         if (!(target >= Scalar{0} && target <= Scalar{1})) {
             throw std::invalid_argument(
                 std::format("{}: targets must lie in [0, 1], got {}", caller, target));
@@ -65,11 +65,15 @@ ClassificationLoss parse_classification_loss(std::string_view name) {
         "unknown loss '{}' (expected cross-entropy or squared-error)", std::string{name}));
 }
 
-TrainResult train_logistic_regression(neural_network::Dense& layer, const data::Dataset& data,
-                                      const TrainingConfiguration& configuration,
-                                      ClassificationLoss loss, const EpochCallback& on_epoch) {
+namespace {
+
+/// The training loop, the same for dense and sparse inputs.
+template <typename InputMatrix>
+TrainResult train(neural_network::Dense& layer, const data::BasicDataset<InputMatrix>& data,
+                  const TrainingConfiguration& configuration, ClassificationLoss loss,
+                  const EpochCallback& on_epoch) {
     detail::require_matching(layer, data, "train_logistic_regression");
-    require_probability_targets(data, "train_logistic_regression");
+    require_probability_targets(data.targets, "train_logistic_regression");
     if (configuration.epochs == 0) {
         throw std::invalid_argument("train_logistic_regression: epochs must be > 0");
     }
@@ -98,7 +102,8 @@ TrainResult train_logistic_regression(neural_network::Dense& layer, const data::
                 : sigmoid.backward(probabilities, loss_function::mean_squared_error_gradient(
                                                       probabilities, data.targets));
         layer.zero_gradient();
-        layer.backward(data.inputs, logit_gradient);
+        // Only dL/dW and dL/db: nothing comes before this layer, so dL/dX isn't needed.
+        layer.accumulate_gradients(data.inputs, logit_gradient);
         if (configuration.l2_regularization > Scalar{0}) {
             layer.weight().gradient +=
                 (Scalar{2} * configuration.l2_regularization) * layer.weight().value;
@@ -114,15 +119,44 @@ TrainResult train_logistic_regression(neural_network::Dense& layer, const data::
     return TrainResult{current_loss};
 }
 
+template <typename InputMatrix>
+Scalar evaluate(const neural_network::Dense& layer, const data::BasicDataset<InputMatrix>& data,
+                ClassificationLoss loss) {
+    detail::require_matching(layer, data, "evaluate_logistic_regression");
+    const Tensor logits = layer.forward(data.inputs);
+    return loss_value(loss, logits, neural_network::Sigmoid{}.forward(logits), data.targets);
+}
+
+} // namespace
+
+TrainResult train_logistic_regression(neural_network::Dense& layer, const data::Dataset& data,
+                                      const TrainingConfiguration& configuration,
+                                      ClassificationLoss loss, const EpochCallback& on_epoch) {
+    return train(layer, data, configuration, loss, on_epoch);
+}
+
+TrainResult train_logistic_regression(neural_network::Dense& layer, const data::SparseDataset& data,
+                                      const TrainingConfiguration& configuration,
+                                      ClassificationLoss loss, const EpochCallback& on_epoch) {
+    return train(layer, data, configuration, loss, on_epoch);
+}
+
 Tensor predict_probabilities(const neural_network::Dense& layer, const Tensor& inputs) {
+    return neural_network::Sigmoid{}.forward(layer.forward(inputs));
+}
+
+Tensor predict_probabilities(const neural_network::Dense& layer, const SparseMatrix& inputs) {
     return neural_network::Sigmoid{}.forward(layer.forward(inputs));
 }
 
 Scalar evaluate_logistic_regression(const neural_network::Dense& layer, const data::Dataset& data,
                                     ClassificationLoss loss) {
-    detail::require_matching(layer, data, "evaluate_logistic_regression");
-    const Tensor logits = layer.forward(data.inputs);
-    return loss_value(loss, logits, neural_network::Sigmoid{}.forward(logits), data.targets);
+    return evaluate(layer, data, loss);
+}
+
+Scalar evaluate_logistic_regression(const neural_network::Dense& layer,
+                                    const data::SparseDataset& data, ClassificationLoss loss) {
+    return evaluate(layer, data, loss);
 }
 
 Scalar classification_accuracy(const Tensor& probabilities, const Tensor& targets,

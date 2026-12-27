@@ -35,7 +35,14 @@ enum class ClassificationLoss {
 /// Every EpochReport carries the loss and the accuracy of that epoch's forward pass.
 /// Throws std::invalid_argument if the dataset doesn't match the layer or a target is outside
 /// [0, 1].
+///
+/// The inputs may be sparse (SparseDataset): the training is then exactly the same, step for
+/// step and bit for bit, while each epoch costs time in proportion to the non-zero inputs.
 TrainResult train_logistic_regression(neural_network::Dense& layer, const data::Dataset& data,
+                                      const TrainingConfiguration& configuration,
+                                      ClassificationLoss loss = ClassificationLoss::cross_entropy,
+                                      const EpochCallback& on_epoch = {});
+TrainResult train_logistic_regression(neural_network::Dense& layer, const data::SparseDataset& data,
                                       const TrainingConfiguration& configuration,
                                       ClassificationLoss loss = ClassificationLoss::cross_entropy,
                                       const EpochCallback& on_epoch = {});
@@ -43,10 +50,15 @@ TrainResult train_logistic_regression(neural_network::Dense& layer, const data::
 /// sigmoid(layer.forward(inputs)): [samples, inputs] -> probabilities [samples, outputs].
 [[nodiscard]] Tensor predict_probabilities(const neural_network::Dense& layer,
                                            const Tensor& inputs);
+[[nodiscard]] Tensor predict_probabilities(const neural_network::Dense& layer,
+                                           const SparseMatrix& inputs);
 
 /// The loss of the layer's predictions on the dataset.
 [[nodiscard]] Scalar
 evaluate_logistic_regression(const neural_network::Dense& layer, const data::Dataset& data,
+                             ClassificationLoss loss = ClassificationLoss::cross_entropy);
+[[nodiscard]] Scalar
+evaluate_logistic_regression(const neural_network::Dense& layer, const data::SparseDataset& data,
                              ClassificationLoss loss = ClassificationLoss::cross_entropy);
 
 /// Fraction of elements where (probability >= threshold) agrees with (target >= 0.5).

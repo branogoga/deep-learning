@@ -80,5 +80,21 @@ TEST(SelectSamples, PicksRowsInOrder) {
     EXPECT_THROW((void)select_samples(numbered(5), past_the_end), std::out_of_range);
 }
 
+TEST(SplitDataset, SparseInputsSplitExactlyLikeDenseOnes) {
+    const Dataset dense = numbered(40); // sample 0's input is 0, so it stores nothing
+    const SparseDataset sparse{.inputs = SparseMatrix::from_dense(dense.inputs),
+                               .targets = dense.targets};
+    RandomNumberGenerator first{9};
+    RandomNumberGenerator second{9};
+    const DatasetSplit dense_split = split_dataset(dense, 0.25F, first);
+    const SparseDatasetSplit sparse_split = split_dataset(sparse, 0.25F, second);
+    EXPECT_EQ(sparse_split.test_indices, dense_split.test_indices);
+    EXPECT_EQ(sparse_split.training.inputs.to_dense(), dense_split.training.inputs);
+    EXPECT_EQ(sparse_split.test.inputs.to_dense(), dense_split.test.inputs);
+    EXPECT_EQ(sparse_split.test.targets, dense_split.test.targets);
+    const std::vector<Index> past_the_end{40};
+    EXPECT_THROW((void)select_samples(sparse, past_the_end), std::out_of_range);
+}
+
 } // namespace
 } // namespace dl::data

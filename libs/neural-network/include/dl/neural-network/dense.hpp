@@ -5,6 +5,7 @@
 #include "dl/core/random_number_generator.hpp"
 #include "dl/core/types.hpp"
 #include "dl/neural-network/parameter.hpp"
+#include "dl/tensor/sparse_matrix.hpp"
 #include "dl/tensor/tensor.hpp"
 
 namespace dl::neural_network {
@@ -24,6 +25,12 @@ namespace dl::neural_network {
 ///     dL/dW = G^T * X              [outputs, inputs]
 ///     dL/db = column sums of G     [outputs]
 ///     dL/dX = G * W                [batch, inputs]
+///
+/// The inputs can also be a SparseMatrix (e.g. word counts): forward() and
+/// accumulate_gradients() give exactly the results of the dense versions, while the work grows
+/// with the non-zeros instead of batch x inputs. There is no sparse backward(): dL/dX would be a
+/// dense [batch, inputs] matrix, as large as what sparsity saves, and it is only needed by a
+/// layer before this one. Sparse inputs come straight from the data, so there is none.
 class Dense {
 public:
     /// All weights and biases zero. Fine for a single layer, where the loss is convex;
@@ -43,10 +50,16 @@ public:
 
     /// [batch, inputs] -> [batch, outputs]. Throws std::invalid_argument on a shape mismatch.
     [[nodiscard]] Tensor forward(const Tensor& inputs) const;
+    [[nodiscard]] Tensor forward(const SparseMatrix& inputs) const;
 
     /// Adds dL/dW and dL/db to the gradients and returns dL/dX.
     /// `inputs` must be the batch that was passed to forward().
     Tensor backward(const Tensor& inputs, const Tensor& output_gradient);
+
+    /// The first half of backward(): adds dL/dW and dL/db to the gradients, without computing
+    /// dL/dX. For the first layer of a network, where nothing needs dL/dX.
+    void accumulate_gradients(const Tensor& inputs, const Tensor& output_gradient);
+    void accumulate_gradients(const SparseMatrix& inputs, const Tensor& output_gradient);
 
     void zero_gradient() noexcept;
 
@@ -61,7 +74,10 @@ public:
     [[nodiscard]] const Parameter& bias() const noexcept { return bias_; }
 
 private:
-    void require_batch(const Tensor& tensor, Index columns, const char* name) const;
+    void require_batch(const Tensor::Shape& shape, Index columns, const char* name) const;
+    void require_gradient(Index batch, const Tensor& output_gradient) const;
+    [[nodiscard]] Tensor add_bias(Tensor outputs) const;
+    void accumulate_bias_gradient(const Tensor& output_gradient);
 
     Parameter weight_;
     Parameter bias_;
