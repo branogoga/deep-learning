@@ -5,6 +5,7 @@
 #include <string>
 
 #include "commands/classification_report.hpp"
+#include "commands/data_files.hpp"
 #include "commands/figures.hpp"
 #include "dl/data/iris.hpp"
 #include "dl/plot/svg_plot.hpp"
@@ -48,15 +49,15 @@ ClassificationProblem iris_problem(const data::Iris& iris, data::IrisTask task) 
 
 void register_iris_commands(CLI::App& train) {
     struct Options {
-        std::string data{"data/iris/iris.data"};
+        std::string data{iris_data_file};
         std::string task{"virginica"};
         ClassificationOptions classification{};
     };
     auto options = std::make_shared<Options>();
     auto* command =
         train.add_subcommand("iris", "Tell iris species apart with logistic regression");
-    command->add_option("--data", options->data, "iris.data (bash scripts/download_iris.sh)")
-        ->check(CLI::ExistingFile)
+    command
+        ->add_option("--data", options->data, "iris.data, Fisher's 150 flowers (in the repository)")
         ->capture_default_str();
     command
         ->add_option("--task", options->task,
@@ -65,7 +66,7 @@ void register_iris_commands(CLI::App& train) {
         ->capture_default_str();
     add_classification_options(*command, options->classification);
     command->callback([options] {
-        const data::Iris iris = data::load_iris(options->data);
+        const data::Iris iris = data::load_iris(find_data_file(options->data));
         run_classification(iris_problem(iris, data::parse_iris_task(options->task)),
                            options->classification);
     });
@@ -73,7 +74,7 @@ void register_iris_commands(CLI::App& train) {
 
 void generate_iris_figures(const std::filesystem::path& directory,
                            const std::filesystem::path& data) {
-    const data::Iris iris = data::load_iris(data);
+    const data::Iris iris = data::load_iris(find_data_file(data));
     plot::Figure figure{.title = "Iris petals: three species",
                         .x_axis = {.label = "petal length (cm)", .min = 0, .max = 7},
                         .y_axis = {.label = "petal width (cm)", .min = 0, .max = 2.6}};

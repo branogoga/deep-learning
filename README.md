@@ -73,7 +73,8 @@ build/release/apps/deep-learning/dl figures   # regenerates every figure in docs
 
 Commands are named after what they train (`train dense`, `train polynomial`, `train housing`),
 and every chapter shows the ones it uses. The chapters assume `dl` is on your `PATH`, or that
-you run from `build/release/apps/deep-learning/`. Real data sets are downloaded by
+you run from `build/release/apps/deep-learning/`. Small real data sets (iris flowers,
+breast cancer) are in [datasets/](datasets/README.md); larger ones are downloaded by
 `scripts/download_*.sh` into the git-ignored `data/` folder.
 
 ## Model files
@@ -102,7 +103,8 @@ ONNX checker, and tests run it in ONNX Runtime to compare the results with our o
 | `libs/models` | Per model: training recipe, checkpoint save/load, ONNX export; the exact least-squares solver, polynomial regression, `fit_linear_regression` (standardize, fit, fold back), `regression_metrics` and `classification_metrics` (confusion matrix, ROC curve) |
 | `libs/plot` | SVG line and scatter charts, used by `dl figures` for the images in `docs/images/` |
 | `apps/deep-learning` | CLI `deep-learning` (+ symlink alias `dl`): `train` / `predict` / `export <model>`, one file per model in `src/commands/`; `figures` |
-| `scripts` | `build.sh`, and `download_*.sh` for real data sets (into the git-ignored `data/`) |
+| `scripts` | `build.sh`, and `download_*.sh` for the larger real data sets (into the git-ignored `data/`) |
+| `datasets` | Small real data sets kept in the repository (iris, breast cancer), with sources and checksums |
 | `docs` | The chapters (`docs/part-*/`) and their figures (`docs/images/`) |
 | `libs/testing` | Test helpers, e.g. `numerical_gradient` finite-difference checker (header-only) |
 

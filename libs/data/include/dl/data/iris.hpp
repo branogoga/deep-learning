@@ -28,7 +28,7 @@ struct Iris {
 /// Throws std::invalid_argument for a row without 5 fields, a measurement that isn't a number or
 /// an unknown species.
 [[nodiscard]] Iris iris_from_rows(const CsvRows& rows);
-/// Reads iris.data (see scripts/download_iris.sh).
+/// Reads iris.data (in the repository: datasets/iris/iris.data).
 [[nodiscard]] Iris load_iris(const std::filesystem::path& path);
 
 /// The yes/no questions the chapter asks about the flowers.

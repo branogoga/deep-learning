@@ -5,6 +5,7 @@
 #include <string>
 
 #include "commands/classification_report.hpp"
+#include "commands/data_files.hpp"
 #include "commands/figures.hpp"
 #include "dl/data/breast_cancer.hpp"
 #include "dl/models/classification_metrics.hpp"
@@ -20,7 +21,7 @@ ClassificationProblem breast_cancer_problem(const std::filesystem::path& path) {
                                   .negative_name = "benign",
                                   .sample_noun = "tumors",
                                   .feature_names = {},
-                                  .dataset = data::load_breast_cancer(path),
+                                  .dataset = data::load_breast_cancer(find_data_file(path)),
                                   .file_rows = {}};
     for (Index feature = 0; feature < data::breast_cancer_feature_count; ++feature) {
         problem.feature_names.push_back(data::breast_cancer_feature_name(feature));
@@ -35,15 +36,13 @@ ClassificationProblem breast_cancer_problem(const std::filesystem::path& path) {
 
 void register_breast_cancer_commands(CLI::App& train) {
     struct Options {
-        std::string data{"data/breast_cancer/wdbc.data"};
+        std::string data{breast_cancer_data_file};
         ClassificationOptions classification{};
     };
     auto options = std::make_shared<Options>();
     auto* command = train.add_subcommand(
         "breast-cancer", "Tell malignant from benign tumors with logistic regression");
-    command
-        ->add_option("--data", options->data, "wdbc.data (bash scripts/download_breast_cancer.sh)")
-        ->check(CLI::ExistingFile)
+    command->add_option("--data", options->data, "wdbc.data, 569 tumors (in the repository)")
         ->capture_default_str();
     add_classification_options(*command, options->classification);
     command->callback([options] {

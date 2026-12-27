@@ -1,4 +1,6 @@
 # Always check out with LF: shell scripts and the Dockerfile are executed inside a Linux container.
 * text=auto eol=lf
 *.png binary
+# The data sets are kept byte for byte, so their SHA-256 checksums in datasets/README.md hold.
+datasets/** -text
 *.jpg binary

@@ -30,7 +30,7 @@ inline constexpr Index breast_cancer_feature_count = 30;
 /// Inputs [tumors, 30] and targets [tumors, 1]: 1 for malignant, 0 for benign. Throws
 /// std::invalid_argument for a row without 32 fields, an unknown diagnosis or a non-number.
 [[nodiscard]] Dataset breast_cancer_from_rows(const CsvRows& rows);
-/// Reads wdbc.data (see scripts/download_breast_cancer.sh).
+/// Reads wdbc.data (in the repository: datasets/breast_cancer/wdbc.data).
 [[nodiscard]] Dataset load_breast_cancer(const std::filesystem::path& path);
 
 } // namespace dl::data
