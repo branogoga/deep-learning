@@ -6,6 +6,7 @@
 #include <gtest/gtest.h>
 
 #include "dl/core/random_number_generator.hpp"
+#include "dl/tensor/input_batch.hpp"
 
 namespace dl {
 namespace {
@@ -125,6 +126,15 @@ TEST(SparseMatrix, HandlesSizesADenseTensorCouldNot) {
     const Tensor sums = matmul(matrix, Tensor({columns, 1}, 1.0F));
     EXPECT_FLOAT_EQ(sums(0, 0), 50);
     EXPECT_FLOAT_EQ(sums(rows - 1, 0), 50);
+}
+
+TEST(InputBatch, AcceptsDenseAndSparseMatricesOnly) {
+    // Checked when compiling; the test exists so the rule is written down next to the others.
+    static_assert(InputBatch<Tensor>);
+    static_assert(InputBatch<SparseMatrix>);
+    static_assert(!InputBatch<Tensor::Shape>); // no matmul with a Tensor
+    static_assert(!InputBatch<Scalar>);
+    SUCCEED();
 }
 
 } // namespace

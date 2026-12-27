@@ -36,29 +36,26 @@ enum class ClassificationLoss {
 /// Throws std::invalid_argument if the dataset doesn't match the layer or a target is outside
 /// [0, 1].
 ///
-/// The inputs may be sparse (SparseDataset): the training is then exactly the same, step for
-/// step and bit for bit, while each epoch costs time in proportion to the non-zero inputs.
-TrainResult train_logistic_regression(neural_network::Dense& layer, const data::Dataset& data,
-                                      const TrainingConfiguration& configuration,
-                                      ClassificationLoss loss = ClassificationLoss::cross_entropy,
-                                      const EpochCallback& on_epoch = {});
-TrainResult train_logistic_regression(neural_network::Dense& layer, const data::SparseDataset& data,
+/// The inputs may be any InputBatch: with sparse ones (SparseDataset) the training is exactly
+/// the same, step for step and bit for bit, while each epoch costs time in proportion to the
+/// non-zero inputs. The functions taking a batch are compiled for Dataset and SparseDataset
+/// (see the end of logistic_regression.cpp).
+template <InputBatch Batch>
+TrainResult train_logistic_regression(neural_network::Dense& layer,
+                                      const data::BasicDataset<Batch>& data,
                                       const TrainingConfiguration& configuration,
                                       ClassificationLoss loss = ClassificationLoss::cross_entropy,
                                       const EpochCallback& on_epoch = {});
 
 /// sigmoid(layer.forward(inputs)): [samples, inputs] -> probabilities [samples, outputs].
-[[nodiscard]] Tensor predict_probabilities(const neural_network::Dense& layer,
-                                           const Tensor& inputs);
-[[nodiscard]] Tensor predict_probabilities(const neural_network::Dense& layer,
-                                           const SparseMatrix& inputs);
+template <InputBatch Batch>
+[[nodiscard]] Tensor predict_probabilities(const neural_network::Dense& layer, const Batch& inputs);
 
 /// The loss of the layer's predictions on the dataset.
+template <InputBatch Batch>
 [[nodiscard]] Scalar
-evaluate_logistic_regression(const neural_network::Dense& layer, const data::Dataset& data,
-                             ClassificationLoss loss = ClassificationLoss::cross_entropy);
-[[nodiscard]] Scalar
-evaluate_logistic_regression(const neural_network::Dense& layer, const data::SparseDataset& data,
+evaluate_logistic_regression(const neural_network::Dense& layer,
+                             const data::BasicDataset<Batch>& data,
                              ClassificationLoss loss = ClassificationLoss::cross_entropy);
 
 /// Fraction of elements where (probability >= threshold) agrees with (target >= 0.5).

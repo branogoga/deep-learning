@@ -65,13 +65,11 @@ ClassificationLoss parse_classification_loss(std::string_view name) {
         "unknown loss '{}' (expected cross-entropy or squared-error)", std::string{name}));
 }
 
-namespace {
-
-/// The training loop, the same for dense and sparse inputs.
-template <typename InputMatrix>
-TrainResult train(neural_network::Dense& layer, const data::BasicDataset<InputMatrix>& data,
-                  const TrainingConfiguration& configuration, ClassificationLoss loss,
-                  const EpochCallback& on_epoch) {
+template <InputBatch Batch>
+TrainResult train_logistic_regression(neural_network::Dense& layer,
+                                      const data::BasicDataset<Batch>& data,
+                                      const TrainingConfiguration& configuration,
+                                      ClassificationLoss loss, const EpochCallback& on_epoch) {
     detail::require_matching(layer, data, "train_logistic_regression");
     require_probability_targets(data.targets, "train_logistic_regression");
     if (configuration.epochs == 0) {
@@ -119,45 +117,33 @@ TrainResult train(neural_network::Dense& layer, const data::BasicDataset<InputMa
     return TrainResult{current_loss};
 }
 
-template <typename InputMatrix>
-Scalar evaluate(const neural_network::Dense& layer, const data::BasicDataset<InputMatrix>& data,
-                ClassificationLoss loss) {
+template <InputBatch Batch>
+Tensor predict_probabilities(const neural_network::Dense& layer, const Batch& inputs) {
+    return neural_network::Sigmoid{}.forward(layer.forward(inputs));
+}
+
+template <InputBatch Batch>
+Scalar evaluate_logistic_regression(const neural_network::Dense& layer,
+                                    const data::BasicDataset<Batch>& data,
+                                    ClassificationLoss loss) {
     detail::require_matching(layer, data, "evaluate_logistic_regression");
     const Tensor logits = layer.forward(data.inputs);
     return loss_value(loss, logits, neural_network::Sigmoid{}.forward(logits), data.targets);
 }
 
-} // namespace
-
-TrainResult train_logistic_regression(neural_network::Dense& layer, const data::Dataset& data,
-                                      const TrainingConfiguration& configuration,
-                                      ClassificationLoss loss, const EpochCallback& on_epoch) {
-    return train(layer, data, configuration, loss, on_epoch);
-}
-
-TrainResult train_logistic_regression(neural_network::Dense& layer, const data::SparseDataset& data,
-                                      const TrainingConfiguration& configuration,
-                                      ClassificationLoss loss, const EpochCallback& on_epoch) {
-    return train(layer, data, configuration, loss, on_epoch);
-}
-
-Tensor predict_probabilities(const neural_network::Dense& layer, const Tensor& inputs) {
-    return neural_network::Sigmoid{}.forward(layer.forward(inputs));
-}
-
-Tensor predict_probabilities(const neural_network::Dense& layer, const SparseMatrix& inputs) {
-    return neural_network::Sigmoid{}.forward(layer.forward(inputs));
-}
-
-Scalar evaluate_logistic_regression(const neural_network::Dense& layer, const data::Dataset& data,
-                                    ClassificationLoss loss) {
-    return evaluate(layer, data, loss);
-}
-
-Scalar evaluate_logistic_regression(const neural_network::Dense& layer,
-                                    const data::SparseDataset& data, ClassificationLoss loss) {
-    return evaluate(layer, data, loss);
-}
+// The kinds of batch these are compiled for. Another InputBatch needs one line each here.
+template TrainResult train_logistic_regression(neural_network::Dense&, const data::Dataset&,
+                                               const TrainingConfiguration&, ClassificationLoss,
+                                               const EpochCallback&);
+template TrainResult train_logistic_regression(neural_network::Dense&, const data::SparseDataset&,
+                                               const TrainingConfiguration&, ClassificationLoss,
+                                               const EpochCallback&);
+template Tensor predict_probabilities(const neural_network::Dense&, const Tensor&);
+template Tensor predict_probabilities(const neural_network::Dense&, const SparseMatrix&);
+template Scalar evaluate_logistic_regression(const neural_network::Dense&, const data::Dataset&,
+                                             ClassificationLoss);
+template Scalar evaluate_logistic_regression(const neural_network::Dense&,
+                                             const data::SparseDataset&, ClassificationLoss);
 
 Scalar classification_accuracy(const Tensor& probabilities, const Tensor& targets,
                                Scalar threshold) {

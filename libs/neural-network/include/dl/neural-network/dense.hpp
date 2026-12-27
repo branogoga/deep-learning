@@ -5,7 +5,7 @@
 #include "dl/core/random_number_generator.hpp"
 #include "dl/core/types.hpp"
 #include "dl/neural-network/parameter.hpp"
-#include "dl/tensor/sparse_matrix.hpp"
+#include "dl/tensor/input_batch.hpp"
 #include "dl/tensor/tensor.hpp"
 
 namespace dl::neural_network {
@@ -26,11 +26,12 @@ namespace dl::neural_network {
 ///     dL/db = column sums of G     [outputs]
 ///     dL/dX = G * W                [batch, inputs]
 ///
-/// The inputs can also be a SparseMatrix (e.g. word counts): forward() and
-/// accumulate_gradients() give exactly the results of the dense versions, while the work grows
-/// with the non-zeros instead of batch x inputs. There is no sparse backward(): dL/dX would be a
-/// dense [batch, inputs] matrix, as large as what sparsity saves, and it is only needed by a
-/// layer before this one. Sparse inputs come straight from the data, so there is none.
+/// forward() and accumulate_gradients() take any InputBatch: a dense Tensor or, for data that is
+/// mostly zeros such as word counts, a SparseMatrix. The two give exactly the same results; the
+/// sparse one does work in proportion to the non-zeros instead of batch x inputs. backward()
+/// takes only a dense Tensor: dL/dX is a dense [batch, inputs] matrix, as large as what sparsity
+/// saves, and only a layer before this one needs it. Sparse inputs come straight from the data,
+/// so there is no such layer.
 class Dense {
 public:
     /// All weights and biases zero. Fine for a single layer, where the loss is convex;
@@ -49,8 +50,12 @@ public:
     [[nodiscard]] Index outputs() const noexcept { return weight_.value.shape()[0]; }
 
     /// [batch, inputs] -> [batch, outputs]. Throws std::invalid_argument on a shape mismatch.
-    [[nodiscard]] Tensor forward(const Tensor& inputs) const;
-    [[nodiscard]] Tensor forward(const SparseMatrix& inputs) const;
+    template <InputBatch Batch>
+    [[nodiscard]] Tensor forward(const Batch& inputs) const {
+        require_batch(inputs.shape(), this->inputs(), "inputs");
+        // Y = X * W^T: row i of Y holds every neuron's weighted sum for sample i.
+        return add_bias(matmul(inputs, transpose(weight_.value)));
+    }
 
     /// Adds dL/dW and dL/db to the gradients and returns dL/dX.
     /// `inputs` must be the batch that was passed to forward().
@@ -58,8 +63,14 @@ public:
 
     /// The first half of backward(): adds dL/dW and dL/db to the gradients, without computing
     /// dL/dX. For the first layer of a network, where nothing needs dL/dX.
-    void accumulate_gradients(const Tensor& inputs, const Tensor& output_gradient);
-    void accumulate_gradients(const SparseMatrix& inputs, const Tensor& output_gradient);
+    template <InputBatch Batch>
+    void accumulate_gradients(const Batch& inputs, const Tensor& output_gradient) {
+        require_batch(inputs.shape(), this->inputs(), "inputs");
+        require_gradient(inputs.shape()[0], output_gradient);
+        // dL/dw_jk = sum over samples of g_ij * x_ik  ->  G^T * X
+        weight_.gradient += matmul(transpose(output_gradient), inputs);
+        accumulate_bias_gradient(output_gradient);
+    }
 
     void zero_gradient() noexcept;
 
@@ -77,6 +88,7 @@ private:
     void require_batch(const Tensor::Shape& shape, Index columns, const char* name) const;
     void require_gradient(Index batch, const Tensor& output_gradient) const;
     [[nodiscard]] Tensor add_bias(Tensor outputs) const;
+    /// dL/db_j = sum over samples of g_ij: the column sums of G.
     void accumulate_bias_gradient(const Tensor& output_gradient);
 
     Parameter weight_;

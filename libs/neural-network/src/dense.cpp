@@ -62,40 +62,11 @@ Tensor Dense::add_bias(Tensor outputs) const {
 }
 
 void Dense::accumulate_bias_gradient(const Tensor& output_gradient) {
-    // dL/db_j = sum over samples of g_ij  ->  column sums of G
     for (Index sample = 0; sample < output_gradient.dim(0); ++sample) {
         for (Index output = 0; output < output_gradient.dim(1); ++output) {
             bias_.gradient[output] += output_gradient(sample, output);
         }
     }
-}
-
-Tensor Dense::forward(const Tensor& inputs) const {
-    require_batch(inputs.shape(), this->inputs(), "inputs");
-    // Y = X * W^T: row i of Y holds every neuron's weighted sum for sample i.
-    return add_bias(matmul(inputs, transpose(weight_.value)));
-}
-
-Tensor Dense::forward(const SparseMatrix& inputs) const {
-    require_batch(inputs.shape(), this->inputs(), "inputs");
-    // The same X * W^T, adding up only the inputs that are not 0.
-    return add_bias(matmul(inputs, transpose(weight_.value)));
-}
-
-void Dense::accumulate_gradients(const Tensor& inputs, const Tensor& output_gradient) {
-    require_batch(inputs.shape(), this->inputs(), "inputs");
-    require_gradient(inputs.dim(0), output_gradient);
-    // dL/dw_jk = sum over samples of g_ij * x_ik  ->  G^T * X
-    weight_.gradient += matmul(transpose(output_gradient), inputs);
-    accumulate_bias_gradient(output_gradient);
-}
-
-void Dense::accumulate_gradients(const SparseMatrix& inputs, const Tensor& output_gradient) {
-    require_batch(inputs.shape(), this->inputs(), "inputs");
-    require_gradient(inputs.rows(), output_gradient);
-    // G^T * X again; only the weights of inputs that are not 0 in some sample get a gradient.
-    weight_.gradient += matmul(transpose(output_gradient), inputs);
-    accumulate_bias_gradient(output_gradient);
 }
 
 Tensor Dense::backward(const Tensor& inputs, const Tensor& output_gradient) {
