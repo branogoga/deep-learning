@@ -57,7 +57,7 @@ the tests, lists the interesting edge cases, and ends with exercises.
 |---|---|---|
 | [2.1 Logic gates: the sigmoid and cross-entropy](docs/part-2-classification/2.1-logic-gates.md) | AND, OR, NAND, NOT from truth tables; deriving the sigmoid's derivative; why XOR fails | `dl train logistic --gate and` |
 | [2.2 Two groups of points: boundaries and probabilities](docs/part-2-classification/2.2-two-clusters.md) | Two overlapping Gaussian clouds; the best possible (Bayes) classifier, calibration, unbalanced classes, outliers | `dl train clusters` |
-| [2.3 Real data: flowers and tumors](docs/part-2-classification/2.3-flowers-and-tumors.md) | Iris flowers and breast cancer biopsies; confusion matrix, precision and recall, thresholds, ROC curve, correlated weights, measuring feature dependence (correlations, VIF, eigenvalues), a class in the middle | `dl train breast-cancer` |
+| [2.3 Real data: flowers and tumors](docs/part-2-classification/2.3-flowers-and-tumors.md) | Iris flowers and breast cancer biopsies; confusion matrix, precision and recall, thresholds, ROC curve, correlated weights, measuring feature dependence (correlations, VIF, eigenvalues), principal component analysis, a class in the middle | `dl train breast-cancer` |
 | [2.4 Movie reviews: words as inputs](docs/part-2-classification/2.4-movie-reviews.md) | 50,000 IMDB reviews as a bag of words; tokenizing, vocabulary and Zipf's law, sparse inputs, weights as log-odds, the learning rate from the largest eigenvalue, why rare words learn slowly, negation and word pairs | `dl train sentiment` |
 
 Later parts follow the [roadmap](#roadmap). The [docs](docs/README.md) folder has the same list.
@@ -99,7 +99,7 @@ ONNX checker, and tests run it in ONNX Runtime to compare the results with our o
 | `libs/neural-network` | `Parameter` (a value tensor + its gradient), layers (`Dense`, the `Sigmoid` activation) with hand-written `backward()`; `Dense` also takes sparse inputs |
 | `libs/loss-function` | Loss functions and their gradients (`mean_squared_error`, `binary_cross_entropy`) |
 | `libs/optimizer` | Optimizers (`StochasticGradientDescent`) |
-| `libs/data` | `Dataset` (inputs and targets as matrices; `SparseDataset` for sparse inputs), generators `make_linear`, `make_sine`, `make_logic_gate` and `make_gaussian_clusters`, feature `Standardization`, `PolynomialFeatures` (power, Legendre, Chebyshev), `read_numeric_csv` and `read_csv`, `correlation_matrix` and `r_squared_from_others`, the real datasets `load_california_housing`, `load_iris`, `load_breast_cancer` and `read_movie_reviews`, `split_dataset` |
+| `libs/data` | `Dataset` (inputs and targets as matrices; `SparseDataset` for sparse inputs), generators `make_linear`, `make_sine`, `make_logic_gate` and `make_gaussian_clusters`, feature `Standardization`, `PolynomialFeatures` (power, Legendre, Chebyshev), `read_numeric_csv` and `read_csv`, `correlation_matrix`, `r_squared_from_others` and `principal_components`, the real datasets `load_california_housing`, `load_iris`, `load_breast_cancer` and `read_movie_reviews`, `split_dataset` |
 | `libs/serialization` | safetensors reader/writer |
 | `libs/onnx` | `ModelBuilder`: builds, checks and saves ONNX graphs (wraps protobuf) |
 | `libs/models` | Per model: training recipe, checkpoint save/load, ONNX export; the exact least-squares solver, polynomial regression, `fit_linear_regression` (standardize, fit, fold back), `regression_metrics` and `classification_metrics` (confusion matrix, ROC curve), `largest_input_eigenvalue` (power iteration), the `SentimentModel` (vocabulary + one neuron) |
@@ -251,6 +251,21 @@ loss, classification instead of regression.
   toward negative. Tens of thousands of inputs for 25,000 training reviews make it a real test
   of regularization. The same data returns in stage 4 and branches A and B, so every new
   architecture is measured on the same task.
+- **Sparse and dense matrices:** how each is stored and multiplied, what fits in the caches,
+  and at which density a sparse matrix starts to save memory and time (sparse times dense, and
+  sparse times sparse), measured with a benchmark command.
+- **Is this word "yes" or "no"? (sound, part 1):** one-second recordings from Google Speech
+  Commands turned into numbers: sampling, the discrete Fourier transform and the FFT (written
+  and tested from scratch), windows, spectrograms and the mel scale. One sigmoid neuron on the
+  average spectrum and on the flattened spectrogram, and why it breaks when the word starts a
+  little later: a linear model can't recognize a pattern that moved. Branch E returns to the
+  same clips with CNNs.
+- **Is this the same person? (faces, part 1):** Eigenfaces, PCA on the pixels of the AT&T/ORL
+  faces (40 people, 10 photos each), then a classifier on the top components. Verification
+  instead of classification: few photos of the person against everyone else, and a threshold
+  that trades false accepts against false rejects (the ROC curve of the tumors, in biometric
+  terms). Lighting, pose and alignment show its limits; branch F replaces it with CNN
+  embeddings.
 - **Where it fails, XOR:** output 1 when exactly one input is 1. No straight line separates these
   cases, so one neuron can't learn it. That motivates hidden layers.
 
@@ -395,9 +410,9 @@ spectrograms, the CTC loss for sequences without known alignment, Griffin–Lim 
 reconstruction.
 - **Recognize spoken digits:** classify recordings of "zero" … "nine" (Free Spoken Digit
   Dataset, 3,000 clips, the "MNIST of audio") with a CNN on mel spectrograms.
-- **Wake-word detection:** spot one of 35 short commands like "yes", "stop" or "left" in
-  one-second clips (Google Speech Commands, about 100,000 clips), the task behind "Hey Siri"
-  and "OK Google".
+- **Wake-word detection:** beat the linear "yes or no" of stage 3, then spot one of 35 short
+  commands like "yes", "stop" or "left" in one-second clips (Google Speech Commands, about
+  100,000 clips), the task behind "Hey Siri" and "OK Google".
 - **Recognize a sequence of spoken digits:** read out a phone number from audio (concatenated
   digit clips) with the CTC loss, which trains on audio–transcript pairs without knowing which
   millisecond belongs to which digit. The core idea of speech recognizers like DeepSpeech;
@@ -418,8 +433,8 @@ verification metrics: false accept and false reject rates, ROC curves, choosing 
   handwritten characters from 50 alphabets with 20 examples each. A new character needs one
   example and no retraining, the reason face recognition uses embeddings instead of one output
   per person.
-- **Recognize faces, the classic way (Eigenfaces):** PCA on the AT&T/ORL faces (40 people, 10
-  photos each), the 1991 method, related to the autoencoders of stage 8.
+- **Recognize faces, the classic way (Eigenfaces):** the PCA baseline from stage 3, related to
+  the autoencoders of stage 8, as the yardstick for the CNN embeddings below.
 - **Recognize faces with a CNN:** train face embeddings with triplet loss (the FaceNet idea) on
   the same faces, then verify ("is this the same person?") and identify ("who is this?"), and
   plot how the threshold trades false accepts against false rejects.
