@@ -123,4 +123,45 @@ std::vector<double> r_squared_from_others(const EigenDecomposition& correlation)
     return r_squared;
 }
 
+PrincipalComponents principal_components(const Tensor& inputs) {
+    PrincipalComponents components;
+    components.directions = symmetric_eigen_decomposition(correlation_matrix(inputs));
+    for (const std::vector<double>& column : columns_of(inputs, "principal_components")) {
+        const double n = static_cast<double>(column.size());
+        const double mean = std::accumulate(column.begin(), column.end(), 0.0) / n;
+        double squares = 0;
+        for (const double value : column) {
+            squares += (value - mean) * (value - mean);
+        }
+        components.means.push_back(mean);
+        components.standard_deviations.push_back(std::sqrt(squares / n));
+    }
+    return components;
+}
+
+Tensor principal_component_scores(const PrincipalComponents& components, const Tensor& inputs,
+                                  Index count) {
+    const Index features = components.means.size();
+    if (inputs.rank() != 2 || inputs.dim(1) != features ||
+        count > components.directions.values.size()) {
+        throw std::invalid_argument(std::format(
+            "principal_component_scores: need [samples, {}] and at most {} components, got {} "
+            "and {}",
+            features, components.directions.values.size(), to_string(inputs.shape()), count));
+    }
+    Tensor scores({inputs.dim(0), count});
+    for (Index sample = 0; sample < inputs.dim(0); ++sample) {
+        for (Index k = 0; k < count; ++k) {
+            double score = 0;
+            for (Index feature = 0; feature < features; ++feature) {
+                score += components.directions.vectors[k][feature] *
+                         (inputs(sample, feature) - components.means[feature]) /
+                         components.standard_deviations[feature];
+            }
+            scores(sample, k) = static_cast<Scalar>(score);
+        }
+    }
+    return scores;
+}
+
 } // namespace dl::data

@@ -29,4 +29,24 @@ namespace dl::data {
 [[nodiscard]] std::vector<double> r_squared_from_others(const Tensor& correlation);
 [[nodiscard]] std::vector<double> r_squared_from_others(const EigenDecomposition& correlation);
 
+/// Principal component analysis: the directions in which standardized data spread the most.
+/// The directions are the eigenvectors of the correlation matrix, largest eigenvalue first, and
+/// each eigenvalue is the variance of the data along its direction (they add up to the number
+/// of features).
+struct PrincipalComponents {
+    std::vector<double> means;               ///< of each feature, to center new samples
+    std::vector<double> standard_deviations; ///< of each feature (dividing by n), to scale them
+    EigenDecomposition directions;           ///< of the correlation matrix
+};
+
+/// From the samples of a [samples, features] matrix. Throws like correlation_matrix.
+[[nodiscard]] PrincipalComponents principal_components(const Tensor& inputs);
+
+/// The coordinates of each sample along the first `count` directions, [samples, count]:
+/// score_ik = v_k . (x_i - mean) / sd. On the samples the components were computed from, score
+/// k has mean 0 and variance lambda_k, and different scores are uncorrelated. Throws
+/// std::invalid_argument for a wrong number of features or more components than features.
+[[nodiscard]] Tensor principal_component_scores(const PrincipalComponents& components,
+                                                const Tensor& inputs, Index count);
+
 } // namespace dl::data

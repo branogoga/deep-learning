@@ -76,5 +76,49 @@ TEST(Correlation, RejectsConstantColumnsAndTooFewSamples) {
     EXPECT_THROW((void)correlation_matrix(Tensor({1, 2}, {1, 2})), std::invalid_argument);
 }
 
+TEST(PrincipalComponents, WorkedExampleWithTwoFeatures) {
+    // x = 1, 2, 3, 4 and y = 2, 1, 4, 3: means 2.5, variances 1.25, r = 3 / 5 = 0.6. The
+    // eigenvalues are 1 + r and 1 - r, along (1, 1) / sqrt 2 and (1, -1) / sqrt 2.
+    const Tensor inputs({4, 2}, {1, 2, 2, 1, 3, 4, 4, 3});
+    const PrincipalComponents components = principal_components(inputs);
+    EXPECT_NEAR(components.directions.values[0], 1.6, 1e-6);
+    EXPECT_NEAR(components.directions.values[1], 0.4, 1e-6);
+    EXPECT_DOUBLE_EQ(components.means[0], 2.5);
+    EXPECT_DOUBLE_EQ(components.standard_deviations[1], std::sqrt(1.25));
+    // The first sample: standardized (-1.5, -0.5) / sqrt 1.25 = (-1.342, -0.447),
+    // so its scores are (-1.342 - 0.447) / sqrt 2 = -1.265 and (-1.342 + 0.447) / sqrt 2 = -0.632.
+    const Tensor scores = principal_component_scores(components, inputs, 2);
+    EXPECT_NEAR(scores(0, 0), -2 / std::sqrt(2.5), 1e-5);
+    EXPECT_NEAR(std::abs(scores(0, 1)), 1 / std::sqrt(2.5), 1e-5) << "the sign of v is a choice";
+}
+
+TEST(PrincipalComponents, ScoresHaveTheEigenvaluesAsVariancesAndAreUncorrelated) {
+    // Three features, the third almost the sum of the first two.
+    const Tensor inputs({6, 3},
+                        {1, 0, 1.1F, 2, 1, 2.9F, 0, 2, 2.1F, 3, 3, 6.0F, 1, 4, 5.1F, 4, 1, 4.9F});
+    const PrincipalComponents components = principal_components(inputs);
+    const Tensor scores = principal_component_scores(components, inputs, 3);
+    for (Index k = 0; k < 3; ++k) {
+        double sum = 0;
+        double squares = 0;
+        for (Index i = 0; i < 6; ++i) {
+            sum += scores(i, k);
+            squares += static_cast<double>(scores(i, k)) * scores(i, k);
+        }
+        EXPECT_NEAR(sum / 6, 0, 1e-5);
+        EXPECT_NEAR(squares / 6, components.directions.values[k], 1e-4);
+    }
+    double cross = 0;
+    for (Index i = 0; i < 6; ++i) {
+        cross += static_cast<double>(scores(i, 0)) * scores(i, 2);
+    }
+    EXPECT_NEAR(cross / 6, 0, 1e-4);
+    EXPECT_LT(components.directions.values[2], 0.05) << "the near-exact sum: hardly any spread";
+
+    EXPECT_THROW((void)principal_component_scores(components, inputs, 4), std::invalid_argument);
+    EXPECT_THROW((void)principal_component_scores(components, Tensor({2, 2}), 1),
+                 std::invalid_argument);
+}
+
 } // namespace
 } // namespace dl::data

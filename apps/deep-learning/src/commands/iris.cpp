@@ -7,6 +7,7 @@
 #include "commands/classification_report.hpp"
 #include "commands/data_files.hpp"
 #include "commands/figures.hpp"
+#include "dl/data/correlation.hpp"
 #include "dl/data/iris.hpp"
 #include "dl/plot/svg_plot.hpp"
 
@@ -91,6 +92,28 @@ void generate_iris_figures(const std::filesystem::path& directory,
         figure.series.push_back(std::move(series));
     }
     save_figure(directory, "iris_petals.svg", figure);
+
+    // All four measurements, seen along their two directions of largest spread.
+    const data::PrincipalComponents components = data::principal_components(iris.measurements);
+    const Tensor scores = data::principal_component_scores(components, iris.measurements, 2);
+    const auto& values = components.directions.values;
+    plot::Figure principal{
+        .title = "Iris: the first two principal components",
+        .x_axis = {.label = std::format("component 1 ({:.1f}% of the spread)", 25 * values[0])},
+        .y_axis = {.label = std::format("component 2 ({:.1f}% of the spread)", 25 * values[1])}};
+    for (Index species = 0; species < data::iris_species_names.size(); ++species) {
+        plot::Series series{.label = std::string{data::iris_species_names[species]},
+                            .style = plot::SeriesStyle::points,
+                            .color = plot::colors::series[species]};
+        for (Index row = 0; row < iris.species.size(); ++row) {
+            if (static_cast<Index>(iris.species[row]) == species) {
+                series.x.push_back(scores(row, 0));
+                series.y.push_back(scores(row, 1));
+            }
+        }
+        principal.series.push_back(std::move(series));
+    }
+    save_figure(directory, "iris_principal_components.svg", principal);
 }
 
 } // namespace dl::cli
