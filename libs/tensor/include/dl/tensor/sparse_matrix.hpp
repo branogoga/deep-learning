@@ -51,6 +51,15 @@ public:
     [[nodiscard]] static SparseMatrix from_entries(Index rows, Index columns,
                                                    std::vector<SparseEntry> entries);
 
+    /// From the three arrays of the layout above, as they are. The fastest way to build a big
+    /// matrix row by row. Throws std::invalid_argument unless row_offsets has rows + 1 rising
+    /// entries from 0 to values.size(), and each row's columns are below `columns` and strictly
+    /// rising. Zeros in `values` are kept as given.
+    [[nodiscard]] static SparseMatrix from_compressed_rows(Index rows, Index columns,
+                                                           std::vector<Index> row_offsets,
+                                                           std::vector<Index> column_indices,
+                                                           std::vector<Scalar> values);
+
     [[nodiscard]] const Tensor::Shape& shape() const noexcept { return shape_; }
     [[nodiscard]] Index rank() const noexcept { return 2; }
     [[nodiscard]] Index dim(Index axis) const;

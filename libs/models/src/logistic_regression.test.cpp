@@ -15,6 +15,7 @@
 #include "dl/data/clusters.hpp"
 #include "dl/data/logic_gates.hpp"
 #include "dl/models/dense_io.hpp"
+#include "dl/tensor/eigen_decomposition.hpp"
 #include "dl/testing/gradient_check.hpp"
 
 namespace dl::models {
@@ -343,6 +344,27 @@ TEST(LogisticRegression, SparseInputsTrainExactlyLikeDenseOnes) {
         0.9F);
     EXPECT_GT(sparse_layer.weight().value(0, 0), 0);
     EXPECT_LT(sparse_layer.weight().value(0, 10), 0);
+}
+
+TEST(LogisticRegression, LargestInputEigenvalueByPowerIteration) {
+    // Compare with the eigen decomposition of [X 1]^T [X 1] / N, written out.
+    RandomNumberGenerator random_number_generator{23};
+    Tensor inputs({50, 4});
+    for (Scalar& value : inputs.data()) {
+        value = random_number_generator.uniform(0, 1) < 0.3F ? random_number_generator.uniform(0, 3)
+                                                             : Scalar{0};
+    }
+    Tensor with_ones({50, 5}, 1.0F);
+    for (Index row = 0; row < 50; ++row) {
+        for (Index column = 0; column < 4; ++column) {
+            with_ones(row, column) = inputs(row, column);
+        }
+    }
+    const Tensor gram = Scalar{1.0F / 50} * matmul(transpose(with_ones), with_ones);
+    const double expected = symmetric_eigen_decomposition(gram).values.front();
+    EXPECT_NEAR(largest_input_eigenvalue(inputs), expected, 1e-4 * expected);
+    EXPECT_NEAR(largest_input_eigenvalue(SparseMatrix::from_dense(inputs)), expected,
+                1e-4 * expected);
 }
 
 } // namespace

@@ -12,6 +12,7 @@
 #include "commands/iris.hpp"
 #include "commands/logistic.hpp"
 #include "commands/polynomial.hpp"
+#include "commands/sentiment.hpp"
 
 int main(int argc, char** argv) {
     CLI::App app{
@@ -31,6 +32,7 @@ int main(int argc, char** argv) {
     dl::cli::register_clusters_commands(*train);
     dl::cli::register_iris_commands(*train);
     dl::cli::register_breast_cancer_commands(*train);
+    dl::cli::register_sentiment_commands(*train, *predict);
     dl::cli::register_polynomial_commands(*train);
     dl::cli::register_housing_commands(*train);
     dl::cli::register_correlations_command(app);

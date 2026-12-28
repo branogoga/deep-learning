@@ -58,6 +58,7 @@ the tests, lists the interesting edge cases, and ends with exercises.
 | [2.1 Logic gates: the sigmoid and cross-entropy](docs/part-2-classification/2.1-logic-gates.md) | AND, OR, NAND, NOT from truth tables; deriving the sigmoid's derivative; why XOR fails | `dl train logistic --gate and` |
 | [2.2 Two groups of points: boundaries and probabilities](docs/part-2-classification/2.2-two-clusters.md) | Two overlapping Gaussian clouds; the best possible (Bayes) classifier, calibration, unbalanced classes, outliers | `dl train clusters` |
 | [2.3 Real data: flowers and tumors](docs/part-2-classification/2.3-flowers-and-tumors.md) | Iris flowers and breast cancer biopsies; confusion matrix, precision and recall, thresholds, ROC curve, correlated weights, measuring feature dependence (correlations, VIF, eigenvalues), a class in the middle | `dl train breast-cancer` |
+| [2.4 Movie reviews: words as inputs](docs/part-2-classification/2.4-movie-reviews.md) | 50,000 IMDB reviews as a bag of words; tokenizing, vocabulary and Zipf's law, sparse inputs, weights as log-odds, the learning rate from the largest eigenvalue, why rare words learn slowly, negation and word pairs | `dl train sentiment` |
 
 Later parts follow the [roadmap](#roadmap). The [docs](docs/README.md) folder has the same list.
 
@@ -94,13 +95,14 @@ ONNX checker, and tests run it in ONNX Runtime to compare the results with our o
 |---|---|
 | `libs/core` | `Scalar`/`Index` types, seeded `RandomNumberGenerator` (header-only) |
 | `libs/tensor` | Row-major N-d `Tensor`, elementwise ops, `matmul`, `transpose`, `symmetric_eigen_decomposition`; `SparseMatrix` (compressed sparse rows) for data that is mostly zeros, usable wherever a dense batch is |
+| `libs/text` | Text to inputs: `tokenize`, `with_word_pairs`, a `Vocabulary` built from training documents, `bag_of_words` (a sparse matrix of presence or counts) |
 | `libs/neural-network` | `Parameter` (a value tensor + its gradient), layers (`Dense`, the `Sigmoid` activation) with hand-written `backward()`; `Dense` also takes sparse inputs |
 | `libs/loss-function` | Loss functions and their gradients (`mean_squared_error`, `binary_cross_entropy`) |
 | `libs/optimizer` | Optimizers (`StochasticGradientDescent`) |
-| `libs/data` | `Dataset` (inputs and targets as matrices; `SparseDataset` for sparse inputs), generators `make_linear`, `make_sine`, `make_logic_gate` and `make_gaussian_clusters`, feature `Standardization`, `PolynomialFeatures` (power, Legendre, Chebyshev), `read_numeric_csv` and `read_csv`, `correlation_matrix` and `r_squared_from_others`, the real datasets `load_california_housing`, `load_iris` and `load_breast_cancer`, `split_dataset` |
+| `libs/data` | `Dataset` (inputs and targets as matrices; `SparseDataset` for sparse inputs), generators `make_linear`, `make_sine`, `make_logic_gate` and `make_gaussian_clusters`, feature `Standardization`, `PolynomialFeatures` (power, Legendre, Chebyshev), `read_numeric_csv` and `read_csv`, `correlation_matrix` and `r_squared_from_others`, the real datasets `load_california_housing`, `load_iris`, `load_breast_cancer` and `read_movie_reviews`, `split_dataset` |
 | `libs/serialization` | safetensors reader/writer |
 | `libs/onnx` | `ModelBuilder`: builds, checks and saves ONNX graphs (wraps protobuf) |
-| `libs/models` | Per model: training recipe, checkpoint save/load, ONNX export; the exact least-squares solver, polynomial regression, `fit_linear_regression` (standardize, fit, fold back), `regression_metrics` and `classification_metrics` (confusion matrix, ROC curve) |
+| `libs/models` | Per model: training recipe, checkpoint save/load, ONNX export; the exact least-squares solver, polynomial regression, `fit_linear_regression` (standardize, fit, fold back), `regression_metrics` and `classification_metrics` (confusion matrix, ROC curve), `largest_input_eigenvalue` (power iteration), the `SentimentModel` (vocabulary + one neuron) |
 | `libs/plot` | SVG line and scatter charts, used by `dl figures` for the images in `docs/images/` |
 | `apps/deep-learning` | CLI `deep-learning` (+ symlink alias `dl`): `train` / `predict` / `export <model>`, one file per model in `src/commands/`; `figures` |
 | `scripts` | `build.sh`, and `download_*.sh` for the larger real data sets (into the git-ignored `data/`) |
@@ -128,6 +130,7 @@ flowchart TD
         loss_function["loss-function"]
         neural_network["neural-network"]
         data["data"]
+        text["text"]
         serialization["serialization"]
         onnx["onnx"]
         plot["plot"]
@@ -147,6 +150,7 @@ flowchart TD
     models --> optimizer
     models --> loss_function
     models --> data
+    models --> text
     models --> serialization
     models --> onnx
     optimizer --> neural_network
@@ -156,6 +160,7 @@ flowchart TD
     tensor --> core
     plot --> core
     data --> tensor
+    text --> tensor
     loss_function --> tensor
     serialization -. private .-> nlohmann_json
     onnx -. private .-> onnx_package
@@ -239,7 +244,7 @@ loss, classification instead of regression.
 - ✅ **[Diagnose a tumor](docs/part-2-classification/2.3-flowers-and-tumors.md):** from 30 measurements of cell nuclei in a biopsy image, predict
   whether a breast tumor is malignant (Wisconsin breast cancer dataset, 569 tumors). Missing a
   cancer is worse than a false alarm: precision, recall, choosing the threshold, ROC curves.
-- **Is a movie review positive or negative? (sentiment analysis, part 1):** turn each of the
+- ✅ **[Is a movie review positive or negative?](docs/part-2-classification/2.4-movie-reviews.md) (sentiment analysis, part 1):** turn each of the
   50,000 IMDB reviews into word counts (a "bag of words": tokenize, build a vocabulary, one input
   per word) and classify it with one sigmoid neuron. A linear model already gets close to 90% of
   the reviews right, and its weights are readable: "excellent" pushes toward positive, "waste"

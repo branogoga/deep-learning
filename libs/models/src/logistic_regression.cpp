@@ -1,10 +1,12 @@
 #include "dl/models/logistic_regression.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <format>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 #include "checkpoint.hpp"
 #include "dataset_checks.hpp"
@@ -131,6 +133,60 @@ Scalar evaluate_logistic_regression(const neural_network::Dense& layer,
     return loss_value(loss, logits, neural_network::Sigmoid{}.forward(logits), data.targets);
 }
 
+template <InputBatch Batch>
+double largest_input_eigenvalue(const Batch& inputs, Index iterations) {
+    const Index samples = inputs.shape()[0];
+    const Index features = inputs.shape()[1];
+    if (samples == 0) {
+        throw std::invalid_argument("largest_input_eigenvalue: no samples");
+    }
+    // v = (weights part, bias part), starting from all ones (not perpendicular to the top
+    // eigenvector, whose components for data like ours all have one sign).
+    Tensor weights({features, 1}, 1.0F);
+    double bias = 1;
+    double eigenvalue = 0;
+    for (Index iteration = 0; iteration < iterations; ++iteration) {
+        // u = [X 1] v
+        Tensor u = matmul(inputs, weights);
+        for (Scalar& value : u.data()) {
+            value += static_cast<Scalar>(bias);
+        }
+        // w = [X 1]^T u / N
+        Tensor next = transpose(matmul(transpose(u), inputs)); // [features, 1]
+        double next_bias = 0;
+        for (const Scalar value : u.data()) {
+            next_bias += value;
+        }
+        const auto n = static_cast<double>(samples);
+        double squares = (next_bias / n) * (next_bias / n);
+        for (Scalar& value : next.data()) {
+            value = static_cast<Scalar>(value / n);
+            squares += static_cast<double>(value) * static_cast<double>(value);
+        }
+        // v had length 1 (after the first step), so the new length is the growth: the eigenvalue.
+        eigenvalue = std::sqrt(squares);
+        if (eigenvalue == 0) {
+            return 0;
+        }
+        // Stop once the direction has settled (a step moves it by less than 1e-5): the
+        // eigenvalue is then good to far more digits than a learning rate needs.
+        const double next_bias_unit = next_bias / n / eigenvalue;
+        double change = (next_bias_unit - bias) * (next_bias_unit - bias);
+        for (Index i = 0; i < next.size(); ++i) {
+            next[i] = static_cast<Scalar>(next[i] / eigenvalue);
+            const double difference =
+                static_cast<double>(next[i]) - static_cast<double>(weights[i]);
+            change += difference * difference;
+        }
+        weights = std::move(next);
+        bias = next_bias_unit;
+        if (iteration > 0 && std::sqrt(change) < 1e-5) {
+            break;
+        }
+    }
+    return eigenvalue;
+}
+
 // The kinds of batch these are compiled for. Another InputBatch needs one line each here.
 template TrainResult train_logistic_regression(neural_network::Dense&, const data::Dataset&,
                                                const TrainingConfiguration&, ClassificationLoss,
@@ -144,6 +200,8 @@ template Scalar evaluate_logistic_regression(const neural_network::Dense&, const
                                              ClassificationLoss);
 template Scalar evaluate_logistic_regression(const neural_network::Dense&,
                                              const data::SparseDataset&, ClassificationLoss);
+template double largest_input_eigenvalue(const Tensor&, Index);
+template double largest_input_eigenvalue(const SparseMatrix&, Index);
 
 Scalar classification_accuracy(const Tensor& probabilities, const Tensor& targets,
                                Scalar threshold) {

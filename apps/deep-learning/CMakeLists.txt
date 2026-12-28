@@ -7,6 +7,7 @@ add_executable(deep-learning
     src/commands/classification_report.cpp
     src/commands/data_files.cpp
     src/commands/correlations.cpp
+    src/commands/sentiment.cpp
     src/commands/iris.cpp
     src/commands/breast_cancer.cpp
     src/commands/polynomial.cpp
@@ -110,6 +111,24 @@ if(DL_BUILD_TESTS)
             COMMAND deep-learning train housing --solver normal --data ${_housing_data})
         set_tests_properties(cli.train_housing PROPERTIES
             PASS_REGULAR_EXPRESSION "linear model, test +\\$71,599 +\\$53,070 +0\\.611")
+    endif()
+
+    # Movie reviews need the downloaded data (bash scripts/download_imdb.sh). A fifth of the
+    # reviews and 100 epochs keep it fast in debug and sanitizer builds.
+    set(_imdb_directory ${PROJECT_SOURCE_DIR}/data/imdb)
+    if(EXISTS ${_imdb_directory}/train.tsv AND EXISTS ${_imdb_directory}/test.tsv)
+        add_test(NAME cli.train_sentiment
+            COMMAND deep-learning train sentiment --data ${_imdb_directory}
+                --training-reviews 5000 --test-reviews 5000 --epochs 100
+                -o ${CMAKE_CURRENT_BINARY_DIR}/sentiment.safetensors)
+        set_tests_properties(cli.train_sentiment PROPERTIES
+            PASS_REGULAR_EXPRESSION "accuracy 83\\.58%.*area under the ROC curve 0\\.9139")
+        add_test(NAME cli.predict_sentiment
+            COMMAND deep-learning predict sentiment -m ${CMAKE_CURRENT_BINARY_DIR}/sentiment.safetensors
+                -- "A wonderful, moving film." "Boring and a waste of time.")
+        set_tests_properties(cli.predict_sentiment PROPERTIES
+            DEPENDS cli.train_sentiment
+            PASS_REGULAR_EXPRESSION "positive: \"A wonderful.*negative: \"Boring")
     endif()
 
     # Iris flowers and breast cancer are in datasets/. No --data: the tests run from the build

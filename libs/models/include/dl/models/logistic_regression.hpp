@@ -58,6 +58,18 @@ evaluate_logistic_regression(const neural_network::Dense& layer,
                              const data::BasicDataset<Batch>& data,
                              ClassificationLoss loss = ClassificationLoss::cross_entropy);
 
+/// The largest eigenvalue of [X 1]^T [X 1] / N, the inputs with a column of ones for the bias,
+/// by power iteration: multiply a vector by the matrix again and again, and it turns toward the
+/// top eigenvector while its growth per step approaches the eigenvalue. The matrix itself is
+/// never formed: each step is one product with X and one with X^T, so it works for sparse
+/// inputs with tens of thousands of features. It stops after `iterations` steps or sooner, once
+/// a step turns the vector by less than 1e-5.
+///
+/// At the start of training (every p = 0.5) the curvature of the cross-entropy is a quarter of
+/// this matrix, so gradient descent can't overshoot with a learning rate below 8 / eigenvalue.
+template <InputBatch Batch>
+[[nodiscard]] double largest_input_eigenvalue(const Batch& inputs, Index iterations = 200);
+
 /// Fraction of elements where (probability >= threshold) agrees with (target >= 0.5).
 /// Throws std::invalid_argument if the shapes differ or are empty.
 [[nodiscard]] Scalar classification_accuracy(const Tensor& probabilities, const Tensor& targets,

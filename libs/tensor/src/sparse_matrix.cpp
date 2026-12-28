@@ -72,6 +72,40 @@ SparseMatrix SparseMatrix::from_entries(Index rows, Index columns,
     return matrix;
 }
 
+SparseMatrix SparseMatrix::from_compressed_rows(Index rows, Index columns,
+                                                std::vector<Index> row_offsets,
+                                                std::vector<Index> column_indices,
+                                                std::vector<Scalar> values) {
+    if (row_offsets.size() != rows + 1 || row_offsets.front() != 0 ||
+        row_offsets.back() != values.size() || column_indices.size() != values.size()) {
+        throw std::invalid_argument(std::format(
+            "SparseMatrix::from_compressed_rows: {} rows need {} row offsets from 0 to {}, got "
+            "{} offsets, {} columns and {} values",
+            rows, rows + 1, values.size(), row_offsets.size(), column_indices.size(),
+            values.size()));
+    }
+    for (Index row = 0; row < rows; ++row) {
+        if (row_offsets[row + 1] < row_offsets[row]) {
+            throw std::invalid_argument(
+                std::format("SparseMatrix::from_compressed_rows: row offsets fall at row {}", row));
+        }
+        for (Index entry = row_offsets[row]; entry < row_offsets[row + 1]; ++entry) {
+            if (column_indices[entry] >= columns ||
+                (entry > row_offsets[row] && column_indices[entry] <= column_indices[entry - 1])) {
+                throw std::invalid_argument(std::format(
+                    "SparseMatrix::from_compressed_rows: row {} has columns out of range or "
+                    "not strictly rising",
+                    row));
+            }
+        }
+    }
+    SparseMatrix matrix(rows, columns);
+    matrix.row_offsets_ = std::move(row_offsets);
+    matrix.columns_ = std::move(column_indices);
+    matrix.values_ = std::move(values);
+    return matrix;
+}
+
 Index SparseMatrix::dim(Index axis) const {
     if (axis >= 2) {
         throw std::out_of_range(std::format("SparseMatrix::dim: axis {} of a matrix", axis));

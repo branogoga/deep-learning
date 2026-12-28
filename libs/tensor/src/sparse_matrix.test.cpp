@@ -68,6 +68,23 @@ TEST(SparseMatrix, EntriesInAnyOrderAreSortedAndAddedUp) {
                  std::out_of_range);
 }
 
+TEST(SparseMatrix, FromCompressedRowsTakesTheArraysAsTheyAre) {
+    // The header's example: values 2 1 3, columns 1 0 3, row offsets 0 1 1 3.
+    const SparseMatrix matrix =
+        SparseMatrix::from_compressed_rows(3, 4, {0, 1, 1, 3}, {1, 0, 3}, {2, 1, 3});
+    EXPECT_EQ(matrix, SparseMatrix::from_dense(kDense));
+    // Wrong number of offsets, offsets not ending at the value count, columns not rising,
+    // a column out of range.
+    EXPECT_THROW((void)SparseMatrix::from_compressed_rows(3, 4, {0, 1, 3}, {1, 0, 3}, {2, 1, 3}),
+                 std::invalid_argument);
+    EXPECT_THROW((void)SparseMatrix::from_compressed_rows(3, 4, {0, 1, 1, 2}, {1, 0, 3}, {2, 1, 3}),
+                 std::invalid_argument);
+    EXPECT_THROW((void)SparseMatrix::from_compressed_rows(3, 4, {0, 1, 1, 3}, {1, 3, 0}, {2, 1, 3}),
+                 std::invalid_argument);
+    EXPECT_THROW((void)SparseMatrix::from_compressed_rows(3, 4, {0, 1, 1, 3}, {1, 0, 4}, {2, 1, 3}),
+                 std::invalid_argument);
+}
+
 TEST(SparseMatrix, EmptyShapesWork) {
     const SparseMatrix zeros(2, 5);
     EXPECT_EQ(zeros.non_zeros(), 0U);

@@ -33,6 +33,10 @@ build instructions are in the [main README](../README.md).
    flowers and breast cancer; the confusion matrix, precision, recall, thresholds and base rates,
    ROC curves, reading correlated weights, measuring how features depend on each other
    (correlations, VIF, eigenvalues), and a class one line can't cut off.
+4. [Movie reviews: words as inputs](part-2-classification/2.4-movie-reviews.md): 50,000 IMDB
+   reviews as a bag of words; tokenizing, a vocabulary and Zipf's law, sparse inputs, weights as
+   log-odds, the learning rate from the largest eigenvalue, why rare words learn slowly, and what
+   a bag of words can't see (negation, word order).
 
 Later parts follow the [roadmap](../README.md#roadmap).
 

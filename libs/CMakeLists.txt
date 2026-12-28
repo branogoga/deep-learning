@@ -6,6 +6,7 @@ add_subdirectory(neural-network) # Parameters and layers
 add_subdirectory(loss-function)  # Loss functions and their gradients
 add_subdirectory(optimizer)      # Optimizers
 add_subdirectory(data)           # Dataset generators and loaders
+add_subdirectory(text)           # Tokenizer, vocabulary, bag of words
 add_subdirectory(serialization)  # safetensors checkpoints
 add_subdirectory(onnx)           # ONNX model export
 add_subdirectory(plot)           # SVG line and scatter charts for the documentation
