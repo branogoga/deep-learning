@@ -5,6 +5,7 @@
 
 #include "commands/breast_cancer.hpp"
 #include "commands/clusters.hpp"
+#include "commands/correlations.hpp"
 #include "commands/dense.hpp"
 #include "commands/figures.hpp"
 #include "commands/housing.hpp"
@@ -32,6 +33,7 @@ int main(int argc, char** argv) {
     dl::cli::register_breast_cancer_commands(*train);
     dl::cli::register_polynomial_commands(*train);
     dl::cli::register_housing_commands(*train);
+    dl::cli::register_correlations_command(app);
     dl::cli::register_figures_command(app);
 
     try {

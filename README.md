@@ -57,7 +57,7 @@ the tests, lists the interesting edge cases, and ends with exercises.
 |---|---|---|
 | [2.1 Logic gates: the sigmoid and cross-entropy](docs/part-2-classification/2.1-logic-gates.md) | AND, OR, NAND, NOT from truth tables; deriving the sigmoid's derivative; why XOR fails | `dl train logistic --gate and` |
 | [2.2 Two groups of points: boundaries and probabilities](docs/part-2-classification/2.2-two-clusters.md) | Two overlapping Gaussian clouds; the best possible (Bayes) classifier, calibration, unbalanced classes, outliers | `dl train clusters` |
-| [2.3 Real data: flowers and tumors](docs/part-2-classification/2.3-flowers-and-tumors.md) | Iris flowers and breast cancer biopsies; confusion matrix, precision and recall, thresholds, ROC curve, correlated weights, a class in the middle | `dl train breast-cancer` |
+| [2.3 Real data: flowers and tumors](docs/part-2-classification/2.3-flowers-and-tumors.md) | Iris flowers and breast cancer biopsies; confusion matrix, precision and recall, thresholds, ROC curve, correlated weights, measuring feature dependence (correlations, VIF, eigenvalues), a class in the middle | `dl train breast-cancer` |
 
 Later parts follow the [roadmap](#roadmap). The [docs](docs/README.md) folder has the same list.
 
@@ -93,11 +93,11 @@ ONNX checker, and tests run it in ONNX Runtime to compare the results with our o
 | Path | Contents |
 |---|---|
 | `libs/core` | `Scalar`/`Index` types, seeded `RandomNumberGenerator` (header-only) |
-| `libs/tensor` | Row-major N-d `Tensor`, elementwise ops, `matmul`, `transpose`; `SparseMatrix` (compressed sparse rows) for data that is mostly zeros, usable wherever a dense batch is |
+| `libs/tensor` | Row-major N-d `Tensor`, elementwise ops, `matmul`, `transpose`, `symmetric_eigen_decomposition`; `SparseMatrix` (compressed sparse rows) for data that is mostly zeros, usable wherever a dense batch is |
 | `libs/neural-network` | `Parameter` (a value tensor + its gradient), layers (`Dense`, the `Sigmoid` activation) with hand-written `backward()`; `Dense` also takes sparse inputs |
 | `libs/loss-function` | Loss functions and their gradients (`mean_squared_error`, `binary_cross_entropy`) |
 | `libs/optimizer` | Optimizers (`StochasticGradientDescent`) |
-| `libs/data` | `Dataset` (inputs and targets as matrices; `SparseDataset` for sparse inputs), generators `make_linear`, `make_sine`, `make_logic_gate` and `make_gaussian_clusters`, feature `Standardization`, `PolynomialFeatures` (power, Legendre, Chebyshev), `read_numeric_csv` and `read_csv`, the real datasets `load_california_housing`, `load_iris` and `load_breast_cancer`, `split_dataset` |
+| `libs/data` | `Dataset` (inputs and targets as matrices; `SparseDataset` for sparse inputs), generators `make_linear`, `make_sine`, `make_logic_gate` and `make_gaussian_clusters`, feature `Standardization`, `PolynomialFeatures` (power, Legendre, Chebyshev), `read_numeric_csv` and `read_csv`, `correlation_matrix` and `r_squared_from_others`, the real datasets `load_california_housing`, `load_iris` and `load_breast_cancer`, `split_dataset` |
 | `libs/serialization` | safetensors reader/writer |
 | `libs/onnx` | `ModelBuilder`: builds, checks and saves ONNX graphs (wraps protobuf) |
 | `libs/models` | Per model: training recipe, checkpoint save/load, ONNX export; the exact least-squares solver, polynomial regression, `fit_linear_regression` (standardize, fit, fold back), `regression_metrics` and `classification_metrics` (confusion matrix, ROC curve) |

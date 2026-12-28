@@ -10,4 +10,5 @@ dl_add_library(data
         src/clusters.cpp
         src/iris.cpp
         src/breast_cancer.cpp
+        src/correlation.cpp
     DEPS dl::core dl::tensor)

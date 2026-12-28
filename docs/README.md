@@ -31,7 +31,8 @@ build instructions are in the [main README](../README.md).
    classes, outliers, and why least squares is the wrong tool for labels.
 3. [Real data: flowers and tumors](part-2-classification/2.3-flowers-and-tumors.md): iris
    flowers and breast cancer; the confusion matrix, precision, recall, thresholds and base rates,
-   ROC curves, reading correlated weights, and a class one line can't cut off.
+   ROC curves, reading correlated weights, measuring how features depend on each other
+   (correlations, VIF, eigenvalues), and a class one line can't cut off.
 
 Later parts follow the [roadmap](../README.md#roadmap).
 

@@ -6,6 +6,7 @@ add_executable(deep-learning
     src/commands/clusters.cpp
     src/commands/classification_report.cpp
     src/commands/data_files.cpp
+    src/commands/correlations.cpp
     src/commands/iris.cpp
     src/commands/breast_cancer.cpp
     src/commands/polynomial.cpp
@@ -122,6 +123,13 @@ if(DL_BUILD_TESTS)
     add_test(NAME cli.train_breast_cancer COMMAND deep-learning train breast-cancer)
     set_tests_properties(cli.train_breast_cancer PROPERTIES
         PASS_REGULAR_EXPRESSION "area under the ROC curve 0\\.9905")
+
+    add_test(NAME cli.correlations_iris COMMAND deep-learning correlations iris)
+    set_tests_properties(cli.correlations_iris PROPERTIES
+        PASS_REGULAR_EXPRESSION "1 +2\\.91082 +72\\.8% +72\\.8%")
+    add_test(NAME cli.correlations_breast_cancer COMMAND deep-learning correlations breast-cancer)
+    set_tests_properties(cli.correlations_breast_cancer PROPERTIES
+        PASS_REGULAR_EXPRESSION "radius \\(mean\\) +0\\.9997")
 
     # The examples from the README must learn exactly the function they were trained on.
     function(dl_add_cli_example name expected_output)
