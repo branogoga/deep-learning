@@ -139,14 +139,33 @@ Tensor matmul(const SparseMatrix& a, const Tensor& b) {
     const Index n = b.dim(1);
     Tensor out = Tensor::zeros({a.rows(), n});
     // The dense matmul's i-p-j order, visiting only the p where a(i, p) is not 0.
+    const Scalar* b_data = b.data().data();
+    Scalar* out_data = out.data().data();
+    if (n == 1) {
+        // Times a vector: every product of row i goes into the same out(i, 0). Added up in a
+        // local variable it stays in a register; written back to memory each time, every
+        // addition would wait for the previous one to be stored and read back. Same additions
+        // in the same order, so the same result.
+        for (Index i = 0; i < a.rows(); ++i) {
+            const auto columns = a.row_columns(i);
+            const auto values = a.row_values(i);
+            Scalar sum{0};
+            for (Index entry = 0; entry < columns.size(); ++entry) {
+                sum += values[entry] * b_data[columns[entry]];
+            }
+            out_data[i] = sum;
+        }
+        return out;
+    }
     for (Index i = 0; i < a.rows(); ++i) {
         const auto columns = a.row_columns(i);
         const auto values = a.row_values(i);
+        Scalar* out_row = out_data + i * n;
         for (Index entry = 0; entry < columns.size(); ++entry) {
-            const Index p = columns[entry];
             const Scalar a_ip = values[entry];
+            const Scalar* b_row = b_data + columns[entry] * n; // the jump: row p of b
             for (Index j = 0; j < n; ++j) {
-                out(i, j) += a_ip * b(p, j);
+                out_row[j] += a_ip * b_row[j];
             }
         }
     }
@@ -159,19 +178,71 @@ Tensor matmul(const Tensor& a, const SparseMatrix& b) {
         throw std::invalid_argument(std::format("matmul: inner dimensions differ: {} * {}",
                                                 to_string(a.shape()), to_string(b.shape())));
     }
-    Tensor out = Tensor::zeros({a.dim(0), b.columns()});
+    const Index k = b.rows();
+    const Index n = b.columns();
+    Tensor out = Tensor::zeros({a.dim(0), n});
     // i-p-j as in the dense matmul; for each p only the j where b(p, j) is not 0.
+    const Scalar* a_data = a.data().data();
+    Scalar* out_data = out.data().data();
     for (Index i = 0; i < a.dim(0); ++i) {
-        for (Index p = 0; p < b.rows(); ++p) {
-            const Scalar a_ip = a(i, p);
+        Scalar* out_row = out_data + i * n;
+        for (Index p = 0; p < k; ++p) {
+            const Scalar a_ip = a_data[i * k + p];
             const auto columns = b.row_columns(p);
             const auto values = b.row_values(p);
             for (Index entry = 0; entry < columns.size(); ++entry) {
-                out(i, columns[entry]) += a_ip * values[entry];
+                out_row[columns[entry]] += a_ip * values[entry];
             }
         }
     }
     return out;
+}
+
+SparseMatrix matmul(const SparseMatrix& a, const SparseMatrix& b) {
+    if (a.columns() != b.rows()) {
+        throw std::invalid_argument(std::format("matmul: inner dimensions differ: {} * {}",
+                                                to_string(a.shape()), to_string(b.shape())));
+    }
+    const Index n = b.columns();
+    std::vector<Scalar> accumulators(n, Scalar{0});
+    std::vector<char> touched(n, 0);
+    std::vector<Index> touched_columns;
+    std::vector<Index> row_offsets{0};
+    std::vector<Index> columns;
+    std::vector<Scalar> values;
+    row_offsets.reserve(a.rows() + 1);
+    for (Index i = 0; i < a.rows(); ++i) {
+        touched_columns.clear();
+        const auto a_columns = a.row_columns(i);
+        const auto a_values = a.row_values(i);
+        for (Index entry = 0; entry < a_columns.size(); ++entry) {
+            const Index p = a_columns[entry];
+            const Scalar a_ip = a_values[entry];
+            const auto b_columns = b.row_columns(p);
+            const auto b_values = b.row_values(p);
+            for (Index b_entry = 0; b_entry < b_columns.size(); ++b_entry) {
+                const Index j = b_columns[b_entry];
+                if (touched[j] == 0) {
+                    touched[j] = 1;
+                    touched_columns.push_back(j);
+                }
+                accumulators[j] += a_ip * b_values[b_entry];
+            }
+        }
+        // Columns come in the order they were first touched: sort them, store, and reset.
+        std::ranges::sort(touched_columns);
+        for (const Index j : touched_columns) {
+            if (accumulators[j] != Scalar{0}) {
+                columns.push_back(j);
+                values.push_back(accumulators[j]);
+            }
+            accumulators[j] = Scalar{0};
+            touched[j] = 0;
+        }
+        row_offsets.push_back(columns.size());
+    }
+    return SparseMatrix::from_compressed_rows(a.rows(), n, std::move(row_offsets),
+                                              std::move(columns), std::move(values));
 }
 
 SparseMatrix transpose(const SparseMatrix& matrix) {

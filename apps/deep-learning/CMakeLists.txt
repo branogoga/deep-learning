@@ -9,6 +9,7 @@ add_executable(deep-learning
     src/commands/correlations.cpp
     src/commands/sentiment.cpp
     src/commands/iris.cpp
+    src/commands/benchmark.cpp
     src/commands/breast_cancer.cpp
     src/commands/polynomial.cpp
     src/commands/housing.cpp
@@ -149,6 +150,20 @@ if(DL_BUILD_TESTS)
     add_test(NAME cli.correlations_breast_cancer COMMAND deep-learning correlations breast-cancer)
     set_tests_properties(cli.correlations_breast_cancer PROPERTIES
         PASS_REGULAR_EXPRESSION "radius \\(mean\\) +0\\.9997")
+
+    # The benchmarks at tiny sizes, measured once: they must run, and every sparse product must
+    # equal its dense counterpart ("NO" in the equal column fails the test).
+    add_test(NAME cli.benchmark_density
+        COMMAND deep-learning benchmark density --size 96 --minimum-seconds 0)
+    add_test(NAME cli.benchmark_cache
+        COMMAND deep-learning benchmark cache --size 64 --longest-vector 4096 --minimum-seconds 0)
+    add_test(NAME cli.benchmark_sparse_sparse
+        COMMAND deep-learning benchmark sparse-sparse --size 96 --minimum-seconds 0)
+    set_tests_properties(cli.benchmark_density cli.benchmark_sparse_sparse PROPERTIES
+        PASS_REGULAR_EXPRESSION " yes"
+        FAIL_REGULAR_EXPRESSION " NO")
+    set_tests_properties(cli.benchmark_cache PROPERTIES
+        PASS_REGULAR_EXPRESSION "4096 +16 kB")
 
     # The examples from the README must learn exactly the function they were trained on.
     function(dl_add_cli_example name expected_output)

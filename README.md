@@ -59,6 +59,7 @@ the tests, lists the interesting edge cases, and ends with exercises.
 | [2.2 Two groups of points: boundaries and probabilities](docs/part-2-classification/2.2-two-clusters.md) | Two overlapping Gaussian clouds; the best possible (Bayes) classifier, calibration, unbalanced classes, outliers | `dl train clusters` |
 | [2.3 Real data: flowers and tumors](docs/part-2-classification/2.3-flowers-and-tumors.md) | Iris flowers and breast cancer biopsies; confusion matrix, precision and recall, thresholds, ROC curve, correlated weights, measuring feature dependence (correlations, VIF, eigenvalues), principal component analysis, a class in the middle | `dl train breast-cancer` |
 | [2.4 Movie reviews: words as inputs](docs/part-2-classification/2.4-movie-reviews.md) | 50,000 IMDB reviews as a bag of words; tokenizing, vocabulary and Zipf's law, sparse inputs, weights as log-odds, the learning rate from the largest eigenvalue, why rare words learn slowly, negation and word pairs | `dl train sentiment` |
+| [2.5 Sparse and dense matrices: memory, speed and the caches](docs/part-2-classification/2.5-sparse-and-dense.md) | When a sparse matrix saves memory and time; sparse × dense and sparse × sparse (fill-in), cache lines, L1/L2/L3, prefetching, a dependency chain, measured with benchmarks | `dl benchmark density` |
 
 Later parts follow the [roadmap](#roadmap). The [docs](docs/README.md) folder has the same list.
 
@@ -94,7 +95,7 @@ ONNX checker, and tests run it in ONNX Runtime to compare the results with our o
 | Path | Contents |
 |---|---|
 | `libs/core` | `Scalar`/`Index` types, seeded `RandomNumberGenerator` (header-only) |
-| `libs/tensor` | Row-major N-d `Tensor`, elementwise ops, `matmul`, `transpose`, `symmetric_eigen_decomposition`; `SparseMatrix` (compressed sparse rows) for data that is mostly zeros, usable wherever a dense batch is |
+| `libs/tensor` | Row-major N-d `Tensor`, elementwise ops, `matmul`, `transpose`, `symmetric_eigen_decomposition`; `SparseMatrix` (compressed sparse rows) for data that is mostly zeros, usable wherever a dense batch is, and sparse × sparse products |
 | `libs/text` | Text to inputs: `tokenize`, `with_word_pairs`, a `Vocabulary` built from training documents, `bag_of_words` (a sparse matrix of presence or counts) |
 | `libs/neural-network` | `Parameter` (a value tensor + its gradient), layers (`Dense`, the `Sigmoid` activation) with hand-written `backward()`; `Dense` also takes sparse inputs |
 | `libs/loss-function` | Loss functions and their gradients (`mean_squared_error`, `binary_cross_entropy`) |
@@ -251,7 +252,7 @@ loss, classification instead of regression.
   toward negative. Tens of thousands of inputs for 25,000 training reviews make it a real test
   of regularization. The same data returns in stage 4 and branches A and B, so every new
   architecture is measured on the same task.
-- **Sparse and dense matrices:** how each is stored and multiplied, what fits in the caches,
+- ✅ **[Sparse and dense matrices](docs/part-2-classification/2.5-sparse-and-dense.md):** how each is stored and multiplied, what fits in the caches,
   and at which density a sparse matrix starts to save memory and time (sparse times dense, and
   sparse times sparse), measured with a benchmark command.
 - **Is this word "yes" or "no"? (sound, part 1):** one-second recordings from Google Speech

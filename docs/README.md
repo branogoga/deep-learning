@@ -38,6 +38,9 @@ build instructions are in the [main README](../README.md).
    reviews as a bag of words; tokenizing, a vocabulary and Zipf's law, sparse inputs, weights as
    log-odds, the learning rate from the largest eigenvalue, why rare words learn slowly, and what
    a bag of words can't see (negation, word order).
+5. [Sparse and dense matrices: memory, speed and the caches](part-2-classification/2.5-sparse-and-dense.md):
+   when sparse saves memory and time, sparse × dense and sparse × sparse (fill-in), cache
+   lines and the memory hierarchy, prefetching, and a dependency chain, all measured.
 
 Later parts follow the [roadmap](../README.md#roadmap).
 

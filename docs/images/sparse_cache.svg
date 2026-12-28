@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="380" viewBox="0 0 560 380" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<defs><clipPath id="plot-area"><rect x="66.0" y="66.0" width="474.0" height="264.0"/></clipPath></defs>
+<text x="66.0" y="28.0" font-size="15" font-weight="600" fill="#191919">Sparse matrix times vector: time per non-zero</text>
+<line x1="66.0" y1="48.0" x2="84.0" y2="48.0" stroke="#257de0" stroke-width="2"/>
+<text x="92.0" y="48.0" font-size="12" fill="#191919" dominant-baseline="middle">random columns</text>
+<line x1="202.4" y1="48.0" x2="220.4" y2="48.0" stroke="#f47230" stroke-width="2"/>
+<text x="228.4" y="48.0" font-size="12" fill="#191919" dominant-baseline="middle">side by side</text>
+<line x1="66.0" y1="330.0" x2="540.0" y2="330.0" stroke="#e5e5e5" stroke-width="1"/>
+<text x="58.0" y="330.0" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">0</text>
+<line x1="66.0" y1="292.3" x2="540.0" y2="292.3" stroke="#e5e5e5" stroke-width="1"/>
+<text x="58.0" y="292.3" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">2.5</text>
+<line x1="66.0" y1="254.6" x2="540.0" y2="254.6" stroke="#e5e5e5" stroke-width="1"/>
+<text x="58.0" y="254.6" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">5.0</text>
+<line x1="66.0" y1="216.9" x2="540.0" y2="216.9" stroke="#e5e5e5" stroke-width="1"/>
+<text x="58.0" y="216.9" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">7.5</text>
+<line x1="66.0" y1="179.1" x2="540.0" y2="179.1" stroke="#e5e5e5" stroke-width="1"/>
+<text x="58.0" y="179.1" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">10.0</text>
+<line x1="66.0" y1="141.4" x2="540.0" y2="141.4" stroke="#e5e5e5" stroke-width="1"/>
+<text x="58.0" y="141.4" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">12.5</text>
+<line x1="66.0" y1="103.7" x2="540.0" y2="103.7" stroke="#e5e5e5" stroke-width="1"/>
+<text x="58.0" y="103.7" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">15.0</text>
+<line x1="66.0" y1="66.0" x2="540.0" y2="66.0" stroke="#e5e5e5" stroke-width="1"/>
+<text x="58.0" y="66.0" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">17.5</text>
+<line x1="66.0" y1="66.0" x2="66.0" y2="330.0" stroke="#e5e5e5" stroke-width="1"/>
+<text x="66.0" y="348.0" font-size="11" fill="#666666" text-anchor="middle">1</text>
+<line x1="160.8" y1="66.0" x2="160.8" y2="330.0" stroke="#e5e5e5" stroke-width="1"/>
+<text x="160.8" y="348.0" font-size="11" fill="#666666" text-anchor="middle">10</text>
+<line x1="255.6" y1="66.0" x2="255.6" y2="330.0" stroke="#e5e5e5" stroke-width="1"/>
+<text x="255.6" y="348.0" font-size="11" fill="#666666" text-anchor="middle">10²</text>
+<line x1="350.4" y1="66.0" x2="350.4" y2="330.0" stroke="#e5e5e5" stroke-width="1"/>
+<text x="350.4" y="348.0" font-size="11" fill="#666666" text-anchor="middle">10³</text>
+<line x1="445.2" y1="66.0" x2="445.2" y2="330.0" stroke="#e5e5e5" stroke-width="1"/>
+<text x="445.2" y="348.0" font-size="11" fill="#666666" text-anchor="middle">10⁴</text>
+<line x1="540.0" y1="66.0" x2="540.0" y2="330.0" stroke="#e5e5e5" stroke-width="1"/>
+<text x="540.0" y="348.0" font-size="11" fill="#666666" text-anchor="middle">10⁵</text>
+<line x1="66.0" y1="330.0" x2="540.0" y2="330.0" stroke="#666666" stroke-width="1"/>
+<text x="303.0" y="368.0" font-size="12" fill="#191919" text-anchor="middle">size of the vector x (kB)</text>
+<text transform="translate(16.0 198.0) rotate(-90)" font-size="12" fill="#191919" text-anchor="middle">ns per non-zero</text>
+<g clip-path="url(#plot-area)">
+<polyline points="124.05,312.12 181.13,309.95 238.20,307.50 295.28,304.88 352.35,287.25 409.43,277.10 466.50,148.74 523.58,78.33" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="124.05,311.79 181.13,311.70 238.20,308.84 295.28,307.62 352.35,302.39 409.43,286.49 466.50,257.16 523.58,246.60" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+</svg>

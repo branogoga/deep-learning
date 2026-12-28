@@ -154,5 +154,40 @@ TEST(InputBatch, AcceptsDenseAndSparseMatricesOnly) {
     SUCCEED();
 }
 
+TEST(SparseMatrix, SparseTimesSparse) {
+    // The matrix of the header's comment times a 4 x 2 one. Row 0 is 2 x row 1 of B, row 1 is
+    // empty, row 2 is 1 x row 0 of B + 3 x row 3 of B.
+    const SparseMatrix a =
+        SparseMatrix::from_dense(Tensor({3, 4}, {0, 2, 0, 0, 0, 0, 0, 0, 1, 0, 0, 3}));
+    const SparseMatrix b = SparseMatrix::from_dense(Tensor({4, 2}, {1, 0, 0, 4, 5, 0, 0, -1}));
+    const SparseMatrix product = matmul(a, b);
+    EXPECT_EQ(product.to_dense(), Tensor({3, 2}, {0, 8, 0, 0, 1, -3}));
+    EXPECT_EQ(product.non_zeros(), 3U) << "the 0 at (0, 0) is never touched";
+    EXPECT_EQ(product.row_columns(2)[0], 0U) << "columns stored in order";
+
+    // 1 x 1 + 1 x (-1) adds up to exactly 0: touched, but not stored.
+    const SparseMatrix cancelling = matmul(SparseMatrix::from_dense(Tensor({1, 2}, {1, 1})),
+                                           SparseMatrix::from_dense(Tensor({2, 1}, {1, -1})));
+    EXPECT_EQ(cancelling.non_zeros(), 0U);
+
+    EXPECT_THROW((void)matmul(a, a), std::invalid_argument);
+}
+
+TEST(SparseMatrix, SparseTimesSparseEqualsDenseBitForBit) {
+    RandomNumberGenerator random_number_generator{7};
+    Tensor a({40, 30});
+    Tensor b({30, 50});
+    for (Tensor* matrix : {&a, &b}) {
+        for (Scalar& value : matrix->data()) {
+            value = random_number_generator.uniform(0, 1) < 0.15F
+                        ? random_number_generator.uniform(-2, 2)
+                        : Scalar{0};
+        }
+    }
+    const SparseMatrix product = matmul(SparseMatrix::from_dense(a), SparseMatrix::from_dense(b));
+    EXPECT_EQ(product.to_dense(), matmul(a, b));
+    EXPECT_EQ(product, SparseMatrix::from_dense(matmul(a, b)));
+}
+
 } // namespace
 } // namespace dl

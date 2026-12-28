@@ -113,6 +113,14 @@ Tensor matmul(const SparseMatrix& a, const Tensor& b);
 /// for finite values (in the dense product, 0 * infinity would give NaN).
 Tensor matmul(const Tensor& a, const SparseMatrix& b);
 
+/// Sparse (m x k) * sparse (k x n) -> sparse (m x n), row by row (Gustavson's algorithm): row i
+/// of the product adds up a(i, p) times row p of `b` over the p where a(i, p) is not 0, in a
+/// dense row of n accumulators, and then stores the columns it touched, in order. The work is
+/// one multiply-add per pair of non-zeros a(i, p), b(p, j), plus sorting each row's columns.
+/// Values that add up to exactly 0 are not stored; the others equal those of
+/// matmul(a.to_dense(), b.to_dense()) bit for bit, for finite values.
+SparseMatrix matmul(const SparseMatrix& a, const SparseMatrix& b);
+
 SparseMatrix transpose(const SparseMatrix& matrix);
 
 /// The rows at the given indices, in that order (for both kinds of matrix).

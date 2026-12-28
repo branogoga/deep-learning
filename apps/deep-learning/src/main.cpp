@@ -3,6 +3,7 @@
 
 #include <CLI/CLI.hpp>
 
+#include "commands/benchmark.hpp"
 #include "commands/breast_cancer.hpp"
 #include "commands/clusters.hpp"
 #include "commands/correlations.hpp"
@@ -36,6 +37,7 @@ int main(int argc, char** argv) {
     dl::cli::register_polynomial_commands(*train);
     dl::cli::register_housing_commands(*train);
     dl::cli::register_correlations_command(app);
+    dl::cli::register_benchmark_command(app);
     dl::cli::register_figures_command(app);
 
     try {
