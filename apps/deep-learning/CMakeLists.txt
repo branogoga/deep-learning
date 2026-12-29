@@ -9,6 +9,7 @@ add_executable(deep-learning
     src/commands/correlations.cpp
     src/commands/sentiment.cpp
     src/commands/spoken_word.cpp
+    src/commands/eigenfaces.cpp
     src/commands/iris.cpp
     src/commands/benchmark.cpp
     src/commands/breast_cancer.cpp
@@ -154,6 +155,24 @@ if(DL_BUILD_TESTS)
                 -o ${CMAKE_CURRENT_BINARY_DIR}/spectrogram.svg)
         set_tests_properties(cli.spectrogram PROPERTIES
             PASS_REGULAR_EXPRESSION "1\\.00 s at 16000 Hz, 16000 samples.*98 frames")
+    endif()
+
+    # Faces need the downloaded photos (bash scripts/download_faces.sh).
+    set(_faces_directory ${PROJECT_SOURCE_DIR}/data/faces)
+    if(EXISTS ${_faces_directory}/s1 AND EXISTS ${_faces_directory}/s40)
+        add_test(NAME cli.train_eigenfaces
+            COMMAND deep-learning train eigenfaces --data ${_faces_directory}
+                -o ${CMAKE_CURRENT_BINARY_DIR}/eigenfaces.safetensors)
+        set_tests_properties(cli.train_eigenfaces PROPERTIES
+            PASS_REGULAR_EXPRESSION "as they are: +88\\.5%.*area under the ROC curve 0\\.9512")
+        add_test(NAME cli.predict_eigenfaces
+            COMMAND deep-learning predict eigenfaces
+                -m ${CMAKE_CURRENT_BINARY_DIR}/eigenfaces.safetensors
+                ${_faces_directory}/s38/1.pgm ${_faces_directory}/s38/2.pgm
+                ${_faces_directory}/s39/1.pgm)
+        set_tests_properties(cli.predict_eigenfaces PROPERTIES
+            DEPENDS cli.train_eigenfaces
+            PASS_REGULAR_EXPRESSION "the same person: .*s38/2\\.pgm.*a different person: .*s39/1\\.pgm")
     endif()
 
     # Iris flowers and breast cancer are in datasets/. No --data: the tests run from the build

@@ -45,6 +45,10 @@ build instructions are in the [main README](../README.md).
    sampling and WAV files, the Fourier transform and the FFT from scratch, windows and leakage,
    spectrograms and the mel scale, one neuron on Speech Commands, and why it can't follow a word
    that moved in time.
+7. [Is this the same person? Eigenfaces](part-2-classification/2.7-faces.md): photos as
+   vectors, principal components of pixels by the Gram trick, eigenfaces, identification and
+   verification (false accepts, false rejects, the equal error rate), and what brightness and
+   shifts do to pixel distances.
 
 Later parts follow the [roadmap](../README.md#roadmap).
 

@@ -61,6 +61,7 @@ the tests, lists the interesting edge cases, and ends with exercises.
 | [2.4 Movie reviews: words as inputs](docs/part-2-classification/2.4-movie-reviews.md) | 50,000 IMDB reviews as a bag of words; tokenizing, vocabulary and Zipf's law, sparse inputs, weights as log-odds, the learning rate from the largest eigenvalue, why rare words learn slowly, negation and word pairs | `dl train sentiment` |
 | [2.5 Sparse and dense matrices: memory, speed and the caches](docs/part-2-classification/2.5-sparse-and-dense.md) | When a sparse matrix saves memory and time; sparse × dense and sparse × sparse (fill-in), cache lines, L1/L2/L3, prefetching, a dependency chain, measured with benchmarks | `dl benchmark density` |
 | [2.6 Is this word "yes" or "no"? Sound as numbers](docs/part-2-classification/2.6-spoken-words.md) | Sampling and WAV files, the discrete Fourier transform and the FFT from scratch, windows and leakage, spectrograms and the mel scale; one neuron on the spectrogram (93% on new speakers) and why it fails when the word moves | `dl train spoken-word` |
+| [2.7 Is this the same person? Eigenfaces](docs/part-2-classification/2.7-faces.md) | Photos as vectors and the nearest photo, principal components of 10,304 pixels by the Gram trick, eigenfaces and rebuilding a face; identification against verification, false accepts and false rejects; what brightness and shifts do | `dl train eigenfaces` |
 
 Later parts follow the [roadmap](#roadmap). The [docs](docs/README.md) folder has the same list.
 
@@ -98,6 +99,7 @@ ONNX checker, and tests run it in ONNX Runtime to compare the results with our o
 | `libs/core` | `Scalar`/`Index` types, seeded `RandomNumberGenerator` (header-only) |
 | `libs/tensor` | Row-major N-d `Tensor`, elementwise ops, `matmul`, `transpose`, `symmetric_eigen_decomposition`; `SparseMatrix` (compressed sparse rows) for data that is mostly zeros, usable wherever a dense batch is, and sparse × sparse products |
 | `libs/text` | Text to inputs: `tokenize`, `with_word_pairs`, a `Vocabulary` built from training documents, `bag_of_words` (a sparse matrix of presence or counts) |
+| `libs/image` | Grayscale pictures: `read_pgm` / `write_pgm`, `write_png` (uncompressed, no library), `resize`, `montage`, `normalized_brightness`, `load_face_photos` (a folder per person) |
 | `libs/audio` | Sound to inputs: `read_wav` / `write_wav` (16-bit PCM), `discrete_fourier_transform` and `fast_fourier_transform`, `hann_window`, `spectrogram`, `mel_filterbank`, `log_mel_spectrogram`, `load_speech_commands` with a speaker split |
 | `libs/neural-network` | `Parameter` (a value tensor + its gradient), layers (`Dense`, the `Sigmoid` activation) with hand-written `backward()`; `Dense` also takes sparse inputs |
 | `libs/loss-function` | Loss functions and their gradients (`mean_squared_error`, `binary_cross_entropy`) |
@@ -105,7 +107,7 @@ ONNX checker, and tests run it in ONNX Runtime to compare the results with our o
 | `libs/data` | `Dataset` (inputs and targets as matrices; `SparseDataset` for sparse inputs), generators `make_linear`, `make_sine`, `make_logic_gate` and `make_gaussian_clusters`, feature `Standardization`, `PolynomialFeatures` (power, Legendre, Chebyshev), `read_numeric_csv` and `read_csv`, `correlation_matrix`, `r_squared_from_others` and `principal_components`, the real datasets `load_california_housing`, `load_iris`, `load_breast_cancer` and `read_movie_reviews`, `split_dataset` |
 | `libs/serialization` | safetensors reader/writer |
 | `libs/onnx` | `ModelBuilder`: builds, checks and saves ONNX graphs (wraps protobuf) |
-| `libs/models` | Per model: training recipe, checkpoint save/load, ONNX export; the exact least-squares solver, polynomial regression, `fit_linear_regression` (standardize, fit, fold back), `regression_metrics` and `classification_metrics` (confusion matrix, ROC curve), `largest_input_eigenvalue` (power iteration), the `SentimentModel` (vocabulary + one neuron), the `SpokenWordModel` (log-mel features + one neuron) |
+| `libs/models` | Per model: training recipe, checkpoint save/load, ONNX export; the exact least-squares solver, polynomial regression, `fit_linear_regression` (standardize, fit, fold back), `regression_metrics` and `classification_metrics` (confusion matrix, ROC curve), `largest_input_eigenvalue` (power iteration), the `SentimentModel` (vocabulary + one neuron), the `SpokenWordModel` (log-mel features + one neuron), `fit_eigenfaces` (principal components of photos by the Gram trick) |
 | `libs/plot` | SVG line and scatter charts and heatmaps, used by `dl figures` for the images in `docs/images/` |
 | `apps/deep-learning` | CLI `deep-learning` (+ symlink alias `dl`): `train` / `predict` / `export <model>`, one file per model in `src/commands/`; `figures` |
 | `scripts` | `build.sh`, and `download_*.sh` for the larger real data sets (into the git-ignored `data/`) |
@@ -135,6 +137,7 @@ flowchart TD
         data["data"]
         text["text"]
         audio["audio"]
+        image["image"]
         serialization["serialization"]
         onnx["onnx"]
         plot["plot"]
@@ -156,6 +159,7 @@ flowchart TD
     models --> data
     models --> text
     models --> audio
+    models --> image
     models --> serialization
     models --> onnx
     optimizer --> neural_network
@@ -266,8 +270,8 @@ loss, classification instead of regression.
   average spectrum and on the flattened spectrogram, and why it breaks when the word starts a
   little later: a linear model can't recognize a pattern that moved. Branch E returns to the
   same clips with CNNs.
-- **Is this the same person? (faces, part 1):** Eigenfaces, PCA on the pixels of the AT&T/ORL
-  faces (40 people, 10 photos each), then a classifier on the top components. Verification
+- ✅ **[Is this the same person? (faces, part 1)](docs/part-2-classification/2.7-faces.md):** Eigenfaces, PCA on the pixels of the AT&T/ORL
+  faces (40 people, 10 photos each), then the nearest photo on the top components. Verification
   instead of classification: few photos of the person against everyone else, and a threshold
   that trades false accepts against false rejects (the ROC curve of the tumors, in biometric
   terms). Lighting, pose and alignment show its limits; branch F replaces it with CNN
