@@ -342,7 +342,9 @@ std::string render_svg(const Figure& figure) {
     // The heatmap's cells, under the series (and over the grid, which they would cover anyway).
     if (figure.heatmap && !figure.heatmap->values.empty()) {
         const Heatmap& heatmap = *figure.heatmap;
-        const auto [low, high] = std::ranges::minmax(heatmap.values);
+        const auto [smallest, largest] = std::ranges::minmax(heatmap.values);
+        const double low = heatmap.value_min.value_or(smallest);
+        const double high = heatmap.value_max.value_or(largest);
         const double cell_width =
             (heatmap.x_max - heatmap.x_min) / static_cast<double>(heatmap.columns);
         const double cell_height =

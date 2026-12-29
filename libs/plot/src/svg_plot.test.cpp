@@ -105,6 +105,14 @@ TEST(SvgPlot, HeatmapCellsAndColors) {
     EXPECT_NE(svg.find("fill=\"#f4f8fd\""), std::string::npos) << "the smallest value is lightest";
     EXPECT_NE(svg.find("fill=\"#0b2e59\""), std::string::npos) << "the largest is darkest";
 
+    // A fixed scale from 0 to 10: 5 is no longer the darkest.
+    figure.heatmap->value_min = 0;
+    figure.heatmap->value_max = 10;
+    svg = render_svg(figure);
+    EXPECT_EQ(svg.find("fill=\"#0b2e59\""), std::string::npos) << "nothing reaches 10";
+    figure.heatmap->value_min.reset();
+    figure.heatmap->value_max.reset();
+
     figure.heatmap->values = {-2, 0, 1, 2, 0, 0};
     figure.heatmap->diverging = true;
     svg = render_svg(figure);

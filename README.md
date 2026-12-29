@@ -62,6 +62,7 @@ the tests, lists the interesting edge cases, and ends with exercises.
 | [2.5 Sparse and dense matrices: memory, speed and the caches](docs/part-2-classification/2.5-sparse-and-dense.md) | When a sparse matrix saves memory and time; sparse × dense and sparse × sparse (fill-in), cache lines, L1/L2/L3, prefetching, a dependency chain, measured with benchmarks | `dl benchmark density` |
 | [2.6 Is this word "yes" or "no"? Sound as numbers](docs/part-2-classification/2.6-spoken-words.md) | Sampling and WAV files, the discrete Fourier transform and the FFT from scratch, windows and leakage, spectrograms and the mel scale; one neuron on the spectrogram (93% on new speakers) and why it fails when the word moves | `dl train spoken-word` |
 | [2.7 Is this the same person? Eigenfaces](docs/part-2-classification/2.7-faces.md) | Photos as vectors and the nearest photo, principal components of 10,304 pixels by the Gram trick, eigenfaces and rebuilding a face; identification against verification, false accepts and false rejects; what brightness and shifts do | `dl train eigenfaces` |
+| [2.8 Where one neuron fails: XOR](docs/part-2-classification/2.8-xor.md) | Why no line separates XOR, how few Boolean functions one neuron can compute; made-up features (a product, squares) and a hidden layer of gates; a disc inside a ring and two half-moons | `dl train xor --features gates` |
 
 Later parts follow the [roadmap](#roadmap). The [docs](docs/README.md) folder has the same list.
 
@@ -104,7 +105,7 @@ ONNX checker, and tests run it in ONNX Runtime to compare the results with our o
 | `libs/neural-network` | `Parameter` (a value tensor + its gradient), layers (`Dense`, the `Sigmoid` activation) with hand-written `backward()`; `Dense` also takes sparse inputs |
 | `libs/loss-function` | Loss functions and their gradients (`mean_squared_error`, `binary_cross_entropy`) |
 | `libs/optimizer` | Optimizers (`StochasticGradientDescent`) |
-| `libs/data` | `Dataset` (inputs and targets as matrices; `SparseDataset` for sparse inputs), generators `make_linear`, `make_sine`, `make_logic_gate` and `make_gaussian_clusters`, feature `Standardization`, `PolynomialFeatures` (power, Legendre, Chebyshev), `read_numeric_csv` and `read_csv`, `correlation_matrix`, `r_squared_from_others` and `principal_components`, the real datasets `load_california_housing`, `load_iris`, `load_breast_cancer` and `read_movie_reviews`, `split_dataset` |
+| `libs/data` | `Dataset` (inputs and targets as matrices; `SparseDataset` for sparse inputs), generators `make_linear`, `make_sine`, `make_logic_gate`, `make_gaussian_clusters` and `make_shape` (a disc in a ring, two moons), `quadratic_features`, feature `Standardization`, `PolynomialFeatures` (power, Legendre, Chebyshev), `read_numeric_csv` and `read_csv`, `correlation_matrix`, `r_squared_from_others` and `principal_components`, the real datasets `load_california_housing`, `load_iris`, `load_breast_cancer` and `read_movie_reviews`, `split_dataset` |
 | `libs/serialization` | safetensors reader/writer |
 | `libs/onnx` | `ModelBuilder`: builds, checks and saves ONNX graphs (wraps protobuf) |
 | `libs/models` | Per model: training recipe, checkpoint save/load, ONNX export; the exact least-squares solver, polynomial regression, `fit_linear_regression` (standardize, fit, fold back), `regression_metrics` and `classification_metrics` (confusion matrix, ROC curve), `largest_input_eigenvalue` (power iteration), the `SentimentModel` (vocabulary + one neuron), the `SpokenWordModel` (log-mel features + one neuron), `fit_eigenfaces` (principal components of photos by the Gram trick) |
@@ -241,7 +242,7 @@ regression), whole batches as matrices, feature standardization.
   location), predict the median house price (California housing dataset, 20,640 districts).
   Features have very different scales, which shows why inputs must be normalized.
 
-**3. 🚧 Logistic regression**\
+**3. ✅ Logistic regression**\
 *Technology:* sigmoid activation (output between 0 and 1 = probability), binary cross-entropy
 loss, classification instead of regression.
 - ✅ **[Logical operations](docs/part-2-classification/2.1-logic-gates.md):** learn AND, OR, NAND and NOT from their truth tables: two 0/1 inputs
@@ -276,7 +277,7 @@ loss, classification instead of regression.
   that trades false accepts against false rejects (the ROC curve of the tumors, in biometric
   terms). Lighting, pose and alignment show its limits; branch F replaces it with CNN
   embeddings.
-- **Where it fails, XOR:** output 1 when exactly one input is 1. No straight line separates these
+- ✅ **[Where it fails, XOR](docs/part-2-classification/2.8-xor.md):** output 1 when exactly one input is 1. No straight line separates these
   cases, so one neuron can't learn it. That motivates hidden layers.
 
 **4. Multi-layer perceptron (MLP)**\
@@ -309,6 +310,13 @@ loaders.
   clothing (shirt, sneaker, bag, …). A harder drop-in replacement for MNIST.
 - **Compare training techniques:** train the same network with plain gradient descent vs. Adam,
   with and without dropout, and compare how fast and how well each learns.
+- **Fast matrix multiplication:** MNIST is where speed first matters, so make the product fast
+  step by step and measure each step with `dl benchmark`: the naive loop, the loop order, cache
+  blocking (tiles that fit L1 and L2), a register micro-kernel, AVX2 with fused multiply-add
+  (`-march=native`), several cores with OpenMP, and OpenBLAS as the reference. Each step tested
+  against the naive product. In theory only: Strassen's algorithm (7 multiplications instead of
+  8, O(n^2.81)), where it would pay off and why its rounding error grows, and why the
+  asymptotically faster ones are never used. The same tiling ideas return in GPU kernels.
 
 **6. Autograd**\
 *Technology:* reverse-mode automatic differentiation over a computation graph. Layers only

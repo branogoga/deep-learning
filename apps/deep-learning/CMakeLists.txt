@@ -10,6 +10,7 @@ add_executable(deep-learning
     src/commands/sentiment.cpp
     src/commands/spoken_word.cpp
     src/commands/eigenfaces.cpp
+    src/commands/separability.cpp
     src/commands/iris.cpp
     src/commands/benchmark.cpp
     src/commands/breast_cancer.cpp
@@ -82,6 +83,22 @@ if(DL_BUILD_TESTS)
         COMMAND deep-learning train logistic --gate xor --log-every 1000)
     set_tests_properties(cli.logistic_xor PROPERTIES
         PASS_REGULAR_EXPRESSION "cross-entropy 0\\.693147")
+
+    # XOR made separable: a product input, or a hidden layer of OR and NAND neurons. A disc in a
+    # ring needs the squares of the inputs; with them one neuron gets every test point right.
+    add_test(NAME cli.xor_product COMMAND deep-learning train xor --features product)
+    set_tests_properties(cli.xor_product PROPERTIES
+        PASS_REGULAR_EXPRESSION "cross-entropy 0\\.012988, accuracy 100\\.0%")
+    add_test(NAME cli.xor_gates COMMAND deep-learning train xor --features gates)
+    set_tests_properties(cli.xor_gates PROPERTIES
+        PASS_REGULAR_EXPRESSION "cross-entropy 0\\.009223, accuracy 100\\.0%")
+    add_test(NAME cli.shapes_ring COMMAND deep-learning train shapes --shape ring)
+    set_tests_properties(cli.shapes_ring PROPERTIES
+        PASS_REGULAR_EXPRESSION "test accuracy 35\\.4%")
+    add_test(NAME cli.shapes_ring_quadratic
+        COMMAND deep-learning train shapes --shape ring --features quadratic)
+    set_tests_properties(cli.shapes_ring_quadratic PROPERTIES
+        PASS_REGULAR_EXPRESSION "test accuracy 100\\.0%")
 
     # Two Gaussian clusters: logistic regression comes within half a point of the best possible
     # classifier; 20 far outliers tilt least squares by 12 degrees and leave logistic regression

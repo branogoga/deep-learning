@@ -15,6 +15,7 @@
 #include "commands/logistic.hpp"
 #include "commands/polynomial.hpp"
 #include "commands/sentiment.hpp"
+#include "commands/separability.hpp"
 #include "commands/spoken_word.hpp"
 
 int main(int argc, char** argv) {
@@ -38,6 +39,7 @@ int main(int argc, char** argv) {
     dl::cli::register_sentiment_commands(*train, *predict);
     dl::cli::register_spoken_word_commands(app, *train, *predict);
     dl::cli::register_eigenfaces_commands(*train, *predict);
+    dl::cli::register_separability_commands(*train);
     dl::cli::register_polynomial_commands(*train);
     dl::cli::register_housing_commands(*train);
     dl::cli::register_correlations_command(app);

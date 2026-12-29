@@ -57,6 +57,11 @@ struct Heatmap {
     /// around 0, blue for positive and orange for negative, light gray at 0, the same strength
     /// for the same size.
     bool diverging{false};
+    /// The values drawn lightest and darkest (for diverging: the size drawn full color); by
+    /// default the smallest and largest value. Fix them to compare figures, or to show
+    /// probabilities on their whole 0 to 1 scale. Values beyond them get the end color.
+    std::optional<double> value_min{};
+    std::optional<double> value_max{};
 };
 
 /// A static line/scatter chart: title, a legend row (for two or more labeled series; series

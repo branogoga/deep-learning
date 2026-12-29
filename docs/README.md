@@ -49,6 +49,9 @@ build instructions are in the [main README](../README.md).
    vectors, principal components of pixels by the Gram trick, eigenfaces, identification and
    verification (false accepts, false rejects, the equal error rate), and what brightness and
    shifts do to pixel distances.
+8. [Where one neuron fails: XOR](part-2-classification/2.8-xor.md): why no line separates
+   XOR, made-up features (a product, squares) and a hidden layer of gates, a disc inside a ring
+   and two half-moons, and why training a hidden layer needs backpropagation.
 
 Later parts follow the [roadmap](../README.md#roadmap).
 
