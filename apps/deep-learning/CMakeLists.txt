@@ -8,6 +8,7 @@ add_executable(deep-learning
     src/commands/data_files.cpp
     src/commands/correlations.cpp
     src/commands/sentiment.cpp
+    src/commands/spoken_word.cpp
     src/commands/iris.cpp
     src/commands/benchmark.cpp
     src/commands/breast_cancer.cpp
@@ -130,6 +131,29 @@ if(DL_BUILD_TESTS)
         set_tests_properties(cli.predict_sentiment PROPERTIES
             DEPENDS cli.train_sentiment
             PASS_REGULAR_EXPRESSION "positive: \"A wonderful.*negative: \"Boring")
+    endif()
+
+    # Spoken words need the downloaded clips (bash scripts/download_speech_commands.sh). Few
+    # epochs keep it fast in debug and sanitizer builds; the features are the slow part there.
+    set(_speech_directory ${PROJECT_SOURCE_DIR}/data/speech_commands)
+    if(EXISTS ${_speech_directory}/yes AND EXISTS ${_speech_directory}/no)
+        add_test(NAME cli.train_spoken_word
+            COMMAND deep-learning train spoken-word --data ${_speech_directory} --epochs 30
+                -o ${CMAKE_CURRENT_BINARY_DIR}/spoken_word.safetensors)
+        set_tests_properties(cli.train_spoken_word PROPERTIES
+            PASS_REGULAR_EXPRESSION "accuracy 91\\.5%.*area under the ROC curve 0\\.9640")
+        add_test(NAME cli.predict_spoken_word
+            COMMAND deep-learning predict spoken-word
+                -m ${CMAKE_CURRENT_BINARY_DIR}/spoken_word.safetensors
+                ${_speech_directory}/yes/022cd682_nohash_0.wav)
+        set_tests_properties(cli.predict_spoken_word PROPERTIES
+            DEPENDS cli.train_spoken_word
+            PASS_REGULAR_EXPRESSION "p = [0-9.]+ \"(yes|no)\"")
+        add_test(NAME cli.spectrogram
+            COMMAND deep-learning spectrogram ${_speech_directory}/yes/022cd682_nohash_0.wav
+                -o ${CMAKE_CURRENT_BINARY_DIR}/spectrogram.svg)
+        set_tests_properties(cli.spectrogram PROPERTIES
+            PASS_REGULAR_EXPRESSION "1\\.00 s at 16000 Hz, 16000 samples.*98 frames")
     endif()
 
     # Iris flowers and breast cancer are in datasets/. No --data: the tests run from the build

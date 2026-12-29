@@ -5,7 +5,9 @@
 #include <format>
 #include <fstream>
 #include <limits>
+#include <optional>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 
 namespace dl::plot {
@@ -154,9 +156,38 @@ ResolvedAxis resolve_logarithmic(const Axis& axis, double data_min, double data_
     return resolved;
 }
 
-ResolvedAxis resolve(const Axis& axis, const std::vector<Series>& series, bool is_x) {
+/// A color between two "#rrggbb" colors, t from 0 (first) to 1 (second).
+std::string mix(const char* first, const char* second, double t) {
+    const auto channel = [](const char* color, int index) {
+        return std::stoi(std::string(color + 1 + 2 * index, 2), nullptr, 16);
+    };
+    std::string result = "#";
+    for (int index = 0; index < 3; ++index) {
+        const double value =
+            channel(first, index) + t * (channel(second, index) - channel(first, index));
+        result += std::format("{:02x}", static_cast<int>(std::lround(value)));
+    }
+    return result;
+}
+
+std::string heatmap_color(const Heatmap& heatmap, double value, double low, double high) {
+    if (heatmap.diverging) {
+        const double size = std::max(std::abs(low), std::abs(high));
+        const double t = size > 0 ? std::clamp(value / size, -1.0, 1.0) : 0.0;
+        return t >= 0 ? mix("#f2f2f2", "#1d5fb0", t) : mix("#f2f2f2", "#c4501b", -t);
+    }
+    const double t = high > low ? std::clamp((value - low) / (high - low), 0.0, 1.0) : 0.0;
+    return mix("#f4f8fd", "#0b2e59", t);
+}
+
+ResolvedAxis resolve(const Axis& axis, const std::vector<Series>& series, bool is_x,
+                     const std::optional<Heatmap>& heatmap) {
     double data_min = std::numeric_limits<double>::infinity();
     double data_max = -std::numeric_limits<double>::infinity();
+    if (heatmap) {
+        data_min = is_x ? heatmap->x_min : heatmap->y_min;
+        data_max = is_x ? heatmap->x_max : heatmap->y_max;
+    }
     for (const Series& one : series) {
         for (std::size_t i = 0; i < one.x.size(); ++i) {
             const double value = is_x ? one.x[i] : one.y[i];
@@ -195,8 +226,15 @@ std::string render_svg(const Figure& figure) {
                             series.x.size(), series.y.size()));
         }
     }
-    const ResolvedAxis x_axis = resolve(figure.x_axis, figure.series, true);
-    const ResolvedAxis y_axis = resolve(figure.y_axis, figure.series, false);
+    if (figure.heatmap &&
+        figure.heatmap->values.size() != figure.heatmap->rows * figure.heatmap->columns) {
+        throw std::invalid_argument(std::format(
+            "render_svg: a {} x {} heatmap needs {} values, got {}", figure.heatmap->rows,
+            figure.heatmap->columns, figure.heatmap->rows * figure.heatmap->columns,
+            figure.heatmap->values.size()));
+    }
+    const ResolvedAxis x_axis = resolve(figure.x_axis, figure.series, true, figure.heatmap);
+    const ResolvedAxis y_axis = resolve(figure.y_axis, figure.series, false, figure.heatmap);
 
     // Legend: one row of swatch + label per series, wrapping when it runs out of width.
     std::vector<LegendItem> legend;
@@ -300,6 +338,36 @@ std::string render_svg(const Figure& figure) {
                        "font-size=\"12\" fill=\"{}\" text-anchor=\"middle\">{}</text>\n",
                        16.0, (plot_top + plot_bottom) / 2, colors::text_primary,
                        escape(figure.y_axis.label));
+
+    // The heatmap's cells, under the series (and over the grid, which they would cover anyway).
+    if (figure.heatmap && !figure.heatmap->values.empty()) {
+        const Heatmap& heatmap = *figure.heatmap;
+        const auto [low, high] = std::ranges::minmax(heatmap.values);
+        const double cell_width =
+            (heatmap.x_max - heatmap.x_min) / static_cast<double>(heatmap.columns);
+        const double cell_height =
+            (heatmap.y_max - heatmap.y_min) / static_cast<double>(heatmap.rows);
+        svg += "<g clip-path=\"url(#plot-area)\" shape-rendering=\"crispEdges\">\n";
+        for (std::size_t row = 0; row < heatmap.rows; ++row) {
+            for (std::size_t column = 0; column < heatmap.columns; ++column) {
+                const double left =
+                    pixel_x(heatmap.x_min + cell_width * static_cast<double>(column));
+                const double right =
+                    pixel_x(heatmap.x_min + cell_width * static_cast<double>(column + 1));
+                const double top =
+                    pixel_y(heatmap.y_min + cell_height * static_cast<double>(row + 1));
+                const double bottom =
+                    pixel_y(heatmap.y_min + cell_height * static_cast<double>(row));
+                svg += std::format("<rect x=\"{:.1f}\" y=\"{:.1f}\" width=\"{:.1f}\" "
+                                   "height=\"{:.1f}\" fill=\"{}\"/>\n",
+                                   left, top, right - left + 0.3, bottom - top + 0.3,
+                                   heatmap_color(heatmap,
+                                                 heatmap.values[row * heatmap.columns + column],
+                                                 low, high));
+            }
+        }
+        svg += "</g>\n";
+    }
 
     // Series: lines first, clipped to the plot area, then points on top. Points are not clipped,
     // so a marker on the edge of the plot stays round; points outside the axis range are skipped.

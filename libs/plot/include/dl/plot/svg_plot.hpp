@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -42,6 +43,22 @@ struct Axis {
     bool logarithmic{false};
 };
 
+/// A grid of values drawn as colored cells under the series, filling the rectangle from
+/// (x_min, y_min) to (x_max, y_max). Row 0 is at the bottom, column 0 at the left.
+struct Heatmap {
+    std::size_t columns{0};
+    std::size_t rows{0};
+    std::vector<double> values{}; ///< rows x columns, row by row
+    double x_min{0};
+    double x_max{1};
+    double y_min{0};
+    double y_max{1};
+    /// false: one hue, light for the smallest value and dark for the largest. true: values
+    /// around 0, blue for positive and orange for negative, light gray at 0, the same strength
+    /// for the same size.
+    bool diverging{false};
+};
+
 /// A static line/scatter chart: title, a legend row (for two or more labeled series; series
 /// with an empty label stay out of the legend), axes with a
 /// recessive grid, and the series clipped to the plot area.
@@ -50,13 +67,14 @@ struct Figure {
     Axis x_axis{};
     Axis y_axis{};
     std::vector<Series> series{};
+    std::optional<Heatmap> heatmap{};
     double width{560};
     double height{380};
 };
 
 /// Renders the figure as a standalone SVG document.
-/// Throws std::invalid_argument if a series has x and y of different lengths, or an axis has no
-/// usable range.
+/// Throws std::invalid_argument if a series has x and y of different lengths, a heatmap's values
+/// don't match its size, or an axis has no usable range.
 [[nodiscard]] std::string render_svg(const Figure& figure);
 
 /// Writes render_svg(figure) to a file. Throws std::runtime_error if the file can't be written.

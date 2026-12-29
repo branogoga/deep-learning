@@ -89,6 +89,33 @@ TEST(SvgPlot, RejectsBadInput) {
     EXPECT_THROW((void)render_svg(empty), std::invalid_argument);
 }
 
+TEST(SvgPlot, HeatmapCellsAndColors) {
+    // 2 rows x 3 columns, without any series: the axes come from the heatmap's rectangle.
+    Figure figure;
+    figure.title = "Cells";
+    figure.heatmap = Heatmap{.columns = 3,
+                             .rows = 2,
+                             .values = {0, 1, 2, 3, 4, 5},
+                             .x_min = 0,
+                             .x_max = 3,
+                             .y_min = 0,
+                             .y_max = 2};
+    std::string svg = render_svg(figure);
+    EXPECT_EQ(count(svg, "<rect x="), 6U + 1) << "six cells and the clip rectangle";
+    EXPECT_NE(svg.find("fill=\"#f4f8fd\""), std::string::npos) << "the smallest value is lightest";
+    EXPECT_NE(svg.find("fill=\"#0b2e59\""), std::string::npos) << "the largest is darkest";
+
+    figure.heatmap->values = {-2, 0, 1, 2, 0, 0};
+    figure.heatmap->diverging = true;
+    svg = render_svg(figure);
+    EXPECT_NE(svg.find("fill=\"#c4501b\""), std::string::npos) << "-2: full orange";
+    EXPECT_NE(svg.find("fill=\"#1d5fb0\""), std::string::npos) << "+2: full blue";
+    EXPECT_NE(svg.find("fill=\"#f2f2f2\""), std::string::npos) << "0: gray";
+
+    figure.heatmap->values.pop_back();
+    EXPECT_THROW((void)render_svg(figure), std::invalid_argument);
+}
+
 TEST(SvgPlot, SavesToFile) {
     const auto path = std::filesystem::path(::testing::TempDir()) / "dl_plot_test.svg";
     save_svg(path, two_series());

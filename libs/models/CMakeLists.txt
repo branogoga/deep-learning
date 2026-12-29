@@ -11,5 +11,6 @@ dl_add_library(models
         src/logistic_regression.cpp
         src/classification_metrics.cpp
         src/sentiment.cpp
-    DEPS dl::core dl::neural-network dl::loss-function dl::optimizer dl::data dl::text dl::serialization dl::onnx
+        src/spoken_word.cpp
+    DEPS dl::core dl::neural-network dl::loss-function dl::optimizer dl::data dl::text dl::audio dl::serialization dl::onnx
     TEST_DEPS onnxruntime::onnxruntime) # runs exported ONNX models to verify them

@@ -12,6 +12,7 @@
 #include "commands/iris.hpp"
 #include "commands/logistic_figures.hpp"
 #include "commands/polynomial_figures.hpp"
+#include "commands/spoken_word.hpp"
 
 namespace dl::cli {
 
@@ -28,6 +29,7 @@ void register_figures_command(CLI::App& app) {
         std::string housing_data{"data/california_housing/cal_housing.data"};
         std::string iris_data{iris_data_file};
         std::string breast_cancer_data{breast_cancer_data_file};
+        std::string speech_data{"data/speech_commands"};
         std::uint64_t seed{42};
     };
     auto options = std::make_shared<Options>();
@@ -47,6 +49,10 @@ void register_figures_command(CLI::App& app) {
         ->add_option("--breast-cancer-data", options->breast_cancer_data,
                      "wdbc.data for the breast cancer figure")
         ->capture_default_str();
+    command
+        ->add_option("--speech-data", options->speech_data,
+                     "Speech Commands folder for the spectrograms (skipped if missing)")
+        ->capture_default_str();
     command->add_option("--seed", options->seed, "Random seed")->capture_default_str();
     command->callback([options] {
         std::filesystem::create_directories(options->output_directory);
@@ -56,6 +62,7 @@ void register_figures_command(CLI::App& app) {
         generate_clusters_figures(options->output_directory, options->seed);
         generate_iris_figures(options->output_directory, options->iris_data);
         generate_breast_cancer_figures(options->output_directory, options->breast_cancer_data);
+        generate_sound_figures(options->output_directory, options->speech_data);
         if (std::filesystem::exists(options->housing_data)) {
             generate_housing_figures(options->output_directory, options->housing_data,
                                      options->seed);
