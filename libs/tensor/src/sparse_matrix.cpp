@@ -1,8 +1,12 @@
 #include "dl/tensor/sparse_matrix.hpp"
 
+#include <algorithm>
 #include <format>
 #include <stdexcept>
 #include <utility>
+#include <vector>
+
+#include "threads.hpp"
 
 namespace dl {
 
@@ -130,6 +134,15 @@ Tensor SparseMatrix::to_dense() const {
     return dense;
 }
 
+// Threads. Every product below shares its work between threads (detail::for_each_range) in
+// pieces whose results don't overlap: ranges of rows of the result. Each entry of the result
+// still gets its products in the same order as on one thread, so the floats don't depend on
+// the number of threads, and they still equal the dense reference loop's.
+
+/// Pieces of work per thread: enough that a thread with a slow piece (rows with many
+/// non-zeros) doesn't hold up the others for long.
+constexpr Index pieces_per_thread = 16;
+
 Tensor matmul(const SparseMatrix& a, const Tensor& b) {
     require_matrix(b, "matmul");
     if (b.dim(0) != a.columns()) {
@@ -138,37 +151,45 @@ Tensor matmul(const SparseMatrix& a, const Tensor& b) {
     }
     const Index n = b.dim(1);
     Tensor out = Tensor::zeros({a.rows(), n});
-    // The dense matmul's i-p-j order, visiting only the p where a(i, p) is not 0.
+    // The dense matmul's i-p-j order, visiting only the p where a(i, p) is not 0. The rows of
+    // the result are independent: each thread takes ranges of them.
     const Scalar* b_data = b.data().data();
     Scalar* out_data = out.data().data();
+    const int threads =
+        detail::threads_for_product(static_cast<double>(a.non_zeros()) * static_cast<double>(n));
+    const Index pieces = pieces_per_thread * static_cast<Index>(threads);
     if (n == 1) {
         // Times a vector: every product of row i goes into the same out(i, 0). Added up in a
         // local variable it stays in a register; written back to memory each time, every
         // addition would wait for the previous one to be stored and read back. Same additions
         // in the same order, so the same result.
-        for (Index i = 0; i < a.rows(); ++i) {
-            const auto columns = a.row_columns(i);
-            const auto values = a.row_values(i);
-            Scalar sum{0};
-            for (Index entry = 0; entry < columns.size(); ++entry) {
-                sum += values[entry] * b_data[columns[entry]];
+        detail::for_each_range(a.rows(), pieces, threads, [&](Index first, Index last) {
+            for (Index i = first; i < last; ++i) {
+                const auto columns = a.row_columns(i);
+                const auto values = a.row_values(i);
+                Scalar sum{0};
+                for (Index entry = 0; entry < columns.size(); ++entry) {
+                    sum += values[entry] * b_data[columns[entry]];
+                }
+                out_data[i] = sum;
             }
-            out_data[i] = sum;
-        }
+        });
         return out;
     }
-    for (Index i = 0; i < a.rows(); ++i) {
-        const auto columns = a.row_columns(i);
-        const auto values = a.row_values(i);
-        Scalar* out_row = out_data + i * n;
-        for (Index entry = 0; entry < columns.size(); ++entry) {
-            const Scalar a_ip = values[entry];
-            const Scalar* b_row = b_data + columns[entry] * n; // the jump: row p of b
-            for (Index j = 0; j < n; ++j) {
-                out_row[j] += a_ip * b_row[j];
+    detail::for_each_range(a.rows(), pieces, threads, [&](Index first, Index last) {
+        for (Index i = first; i < last; ++i) {
+            const auto columns = a.row_columns(i);
+            const auto values = a.row_values(i);
+            Scalar* out_row = out_data + i * n;
+            for (Index entry = 0; entry < columns.size(); ++entry) {
+                const Scalar a_ip = values[entry];
+                const Scalar* b_row = b_data + columns[entry] * n; // the jump: row p of b
+                for (Index j = 0; j < n; ++j) {
+                    out_row[j] += a_ip * b_row[j];
+                }
             }
         }
-    }
+    });
     return out;
 }
 
@@ -178,25 +199,42 @@ Tensor matmul(const Tensor& a, const SparseMatrix& b) {
         throw std::invalid_argument(std::format("matmul: inner dimensions differ: {} * {}",
                                                 to_string(a.shape()), to_string(b.shape())));
     }
+    const Index m = a.dim(0);
     const Index k = b.rows();
     const Index n = b.columns();
-    Tensor out = Tensor::zeros({a.dim(0), n});
+    Tensor out = Tensor::zeros({m, n});
     // i-p-j as in the dense matmul; for each p only the j where b(p, j) is not 0.
     const Scalar* a_data = a.data().data();
     Scalar* out_data = out.data().data();
-    for (Index i = 0; i < a.dim(0); ++i) {
-        Scalar* out_row = out_data + i * n;
-        for (Index p = 0; p < k; ++p) {
-            const Scalar a_ip = a_data[i * k + p];
-            const auto columns = b.row_columns(p);
-            const auto values = b.row_values(p);
-            for (Index entry = 0; entry < columns.size(); ++entry) {
-                out_row[columns[entry]] += a_ip * values[entry];
+    const int threads =
+        detail::threads_for_product(static_cast<double>(m) * static_cast<double>(b.non_zeros()));
+    const Index pieces = pieces_per_thread * static_cast<Index>(threads);
+    // Threads take ranges of rows of the result. A single row (a gradient G^T X with one output)
+    // stays on one thread: splitting its columns instead, each thread had to find where its
+    // range starts in every row of b, and with b read from main memory that made it slower
+    // than one thread (7.0 against 5.7 ms for 25,000 x 28,245 at 0.49%).
+    detail::for_each_range(m, pieces, threads, [&](Index first, Index last) {
+        for (Index i = first; i < last; ++i) {
+            Scalar* out_row = out_data + i * n;
+            for (Index p = 0; p < k; ++p) {
+                const Scalar a_ip = a_data[i * k + p];
+                const auto columns = b.row_columns(p);
+                const auto values = b.row_values(p);
+                for (Index entry = 0; entry < columns.size(); ++entry) {
+                    out_row[columns[entry]] += a_ip * values[entry];
+                }
             }
         }
-    }
+    });
     return out;
 }
+
+namespace {
+void gustavson_rows(const SparseMatrix& a, const SparseMatrix& b, Index first_row, Index end_row,
+                    std::vector<Scalar>& accumulators, std::vector<char>& touched,
+                    std::vector<Index>& touched_columns, std::vector<Index>& sizes,
+                    std::vector<Index>& columns, std::vector<Scalar>& values);
+} // namespace
 
 SparseMatrix matmul(const SparseMatrix& a, const SparseMatrix& b) {
     if (a.columns() != b.rows()) {
@@ -204,14 +242,59 @@ SparseMatrix matmul(const SparseMatrix& a, const SparseMatrix& b) {
                                                 to_string(a.shape()), to_string(b.shape())));
     }
     const Index n = b.columns();
-    std::vector<Scalar> accumulators(n, Scalar{0});
-    std::vector<char> touched(n, 0);
-    std::vector<Index> touched_columns;
+    // The multiply-adds: for each non-zero a(i, p), the non-zeros of row p of b.
+    double multiply_adds = 0;
+    for (Index i = 0; i < a.rows(); ++i) {
+        for (const Index p : a.row_columns(i)) {
+            multiply_adds += static_cast<double>(b.row_columns(p).size());
+        }
+    }
+    const int threads = detail::threads_for_product(multiply_adds);
+    // Each range of rows of the result is built apart (its own accumulators, its own arrays),
+    // then the ranges are joined in order.
+    struct Rows {
+        std::vector<Index> sizes; ///< non-zeros of each row
+        std::vector<Index> columns;
+        std::vector<Scalar> values;
+    };
+    const Index pieces = std::min(a.rows(), pieces_per_thread * static_cast<Index>(threads));
+    std::vector<Rows> parts(std::max<Index>(1, pieces));
+    detail::for_each_range(pieces, pieces, threads, [&](Index first, Index last) {
+        std::vector<Scalar> accumulators(n, Scalar{0});
+        std::vector<char> touched(n, 0);
+        std::vector<Index> touched_columns;
+        for (Index part = first; part < last; ++part) {
+            const Index first_row = a.rows() * part / pieces;
+            const Index end_row = a.rows() * (part + 1) / pieces;
+            gustavson_rows(a, b, first_row, end_row, accumulators, touched, touched_columns,
+                           parts[part].sizes, parts[part].columns, parts[part].values);
+        }
+    });
     std::vector<Index> row_offsets{0};
     std::vector<Index> columns;
     std::vector<Scalar> values;
     row_offsets.reserve(a.rows() + 1);
-    for (Index i = 0; i < a.rows(); ++i) {
+    for (const Rows& part : parts) {
+        for (const Index size : part.sizes) {
+            row_offsets.push_back(row_offsets.back() + size);
+        }
+        columns.insert(columns.end(), part.columns.begin(), part.columns.end());
+        values.insert(values.end(), part.values.begin(), part.values.end());
+    }
+    return SparseMatrix::from_compressed_rows(a.rows(), n, std::move(row_offsets),
+                                              std::move(columns), std::move(values));
+}
+
+namespace {
+
+/// Rows [first_row, end_row) of a * b by Gustavson's algorithm, appended to sizes (non-zeros
+/// per row), columns and values. accumulators and touched hold n zeros, and are left so.
+void gustavson_rows(const SparseMatrix& a, const SparseMatrix& b, Index first_row, Index end_row,
+                    std::vector<Scalar>& accumulators, std::vector<char>& touched,
+                    std::vector<Index>& touched_columns, std::vector<Index>& sizes,
+                    std::vector<Index>& columns, std::vector<Scalar>& values) {
+    for (Index i = first_row; i < end_row; ++i) {
+        const Index stored_before = columns.size();
         touched_columns.clear();
         const auto a_columns = a.row_columns(i);
         const auto a_values = a.row_values(i);
@@ -239,11 +322,11 @@ SparseMatrix matmul(const SparseMatrix& a, const SparseMatrix& b) {
             accumulators[j] = Scalar{0};
             touched[j] = 0;
         }
-        row_offsets.push_back(columns.size());
+        sizes.push_back(columns.size() - stored_before);
     }
-    return SparseMatrix::from_compressed_rows(a.rows(), n, std::move(row_offsets),
-                                              std::move(columns), std::move(values));
 }
+
+} // namespace
 
 SparseMatrix transpose(const SparseMatrix& matrix) {
     std::vector<SparseEntry> entries;

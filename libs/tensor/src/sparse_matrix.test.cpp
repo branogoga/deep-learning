@@ -110,6 +110,55 @@ TEST(SparseMatrix, ProductsEqualTheDenseOnesBitForBit) {
     }
 }
 
+/// Runs `product` on 1 thread, then on 2, 6 and 7, and requires the same floats every time;
+/// returns the one-thread result.
+template <typename Product>
+auto same_on_every_number_of_threads(const Product& product) {
+    set_matmul_threads(1);
+    const auto one_thread = product();
+    for (const int threads : {2, 6, 7}) {
+        set_matmul_threads(threads);
+        EXPECT_EQ(product(), one_thread) << threads << " threads";
+    }
+    set_matmul_threads(0);
+    return one_thread;
+}
+
+TEST(SparseMatrix, ProductsGiveTheSameFloatsOnAnyNumberOfThreads) {
+    RandomNumberGenerator random_number_generator{11};
+    // Large enough to be shared between threads (over 128^3 multiply-adds).
+    const Tensor a_dense = random_sparse_dense(3000, 3000, 0.3F, random_number_generator);
+    const SparseMatrix a = SparseMatrix::from_dense(a_dense);
+    const Tensor right = random_dense(3000, 8, random_number_generator);
+    const Tensor vector = random_dense(3000, 1, random_number_generator);
+    // Sparse times dense, by rows: also the reference loop's floats.
+    EXPECT_EQ(same_on_every_number_of_threads([&] { return matmul(a, right); }),
+              matmul(a_dense, right, MatmulBackend::reference));
+    EXPECT_EQ(same_on_every_number_of_threads([&] { return matmul(a, vector); }),
+              matmul(a_dense, vector, MatmulBackend::reference));
+
+    // Dense times sparse, by rows: with fewer rows than threads, with one row (on one thread)
+    // and with many.
+    const Tensor b_dense = random_sparse_dense(4000, 3000, 0.1F, random_number_generator);
+    const SparseMatrix b = SparseMatrix::from_dense(b_dense);
+    for (const Index rows : {Index{1}, Index{3}}) {
+        const Tensor left = random_dense(rows, 4000, random_number_generator);
+        EXPECT_EQ(same_on_every_number_of_threads([&] { return matmul(left, b); }),
+                  matmul(left, b_dense, MatmulBackend::reference));
+    }
+    const Tensor tall = random_dense(64, 4000, random_number_generator);
+    EXPECT_EQ(same_on_every_number_of_threads([&] { return matmul(tall, b); }),
+              matmul(tall, b_dense, MatmulBackend::reference));
+
+    // Sparse times sparse: ranges of rows built apart, then joined.
+    const Tensor c_dense = random_sparse_dense(1500, 1500, 0.03F, random_number_generator);
+    const Tensor d_dense = random_sparse_dense(1500, 1500, 0.03F, random_number_generator);
+    const SparseMatrix product = same_on_every_number_of_threads([&] {
+        return matmul(SparseMatrix::from_dense(c_dense), SparseMatrix::from_dense(d_dense));
+    });
+    EXPECT_EQ(product.to_dense(), matmul(c_dense, d_dense, MatmulBackend::reference));
+}
+
 TEST(SparseMatrix, ProductsRejectMismatchedShapes) {
     const SparseMatrix sparse = SparseMatrix::from_dense(kDense); // [3, 4]
     EXPECT_THROW((void)matmul(sparse, Tensor({3, 2})), std::invalid_argument);

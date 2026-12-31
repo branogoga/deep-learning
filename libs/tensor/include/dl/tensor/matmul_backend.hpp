@@ -65,9 +65,22 @@ private:
     MatmulBackend previous_;
 };
 
-/// How many threads OpenBLAS and MKL may use; 0 leaves the library's own choice (all cores,
-/// or $OPENBLAS_NUM_THREADS, $MKL_NUM_THREADS). Our own loops use one thread.
+/// How many threads the products may use, dense and sparse. 0 leaves each one its own choice:
+/// for OpenBLAS and MKL their defaults (or $OPENBLAS_NUM_THREADS, $MKL_NUM_THREADS), for the
+/// blocked loops and the sparse products $OMP_NUM_THREADS or else physical_cores(). The
+/// reference loop always uses one thread, and the blocked loops and sparse products use one for
+/// products under 128 x 128 x 128 multiply-adds.
 void set_matmul_threads(int threads);
+
+/// The physical cores among the processors this process may run on, detected once: Linux's
+/// sysfs topology, restricted to the affinity mask (taskset, docker --cpuset-cpus). The two
+/// hyperthreads of a core count once, since they share its multiply-add units.
+int physical_cores();
+
+/// The threads the blocked loops and the sparse products use for a large product:
+/// set_matmul_threads's count if not 0,
+/// else $OMP_NUM_THREADS if set, else physical_cores().
+int matmul_threads();
 
 /// (m x k) * (k x n) -> (m x n) with the given backend (automatic is resolved first). Throws
 /// std::invalid_argument if the shapes don't fit or the backend is not available.

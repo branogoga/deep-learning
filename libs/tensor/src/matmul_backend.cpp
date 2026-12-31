@@ -7,14 +7,20 @@
 #include <climits>
 #include <cstdlib>
 #include <format>
+#include <fstream>
 #include <mutex>
+#include <set>
 #include <stdexcept>
 #include <string>
+#include <thread>
+#include <utility>
 #include <vector>
 
 #include <dlfcn.h>
+#include <sched.h>
 
 #include "blocked_matmul_kernels.hpp"
+#include "threads.hpp"
 
 namespace dl {
 
@@ -139,8 +145,42 @@ const Library& library(MatmulBackend backend) {
     return mkl;
 }
 
-/// The count set_matmul_threads asked for, 0 for the library's own choice.
+/// The count set_matmul_threads asked for, 0 for each implementation's own choice.
 std::atomic<int> requested_threads{0};
+
+/// The number in a one-line file such as /sys/.../topology/core_id, or -1.
+long read_number(const std::string& path) {
+    std::ifstream file(path);
+    long value = -1;
+    file >> value;
+    return file ? value : -1;
+}
+
+/// The physical cores among the processors this process may run on (its affinity mask, which
+/// taskset and docker --cpuset-cpus restrict). Two hyperthreads of one core share its
+/// multiply-add units, so they count once. Linux lists each processor's core and package in
+/// sysfs; without that, every processor counts.
+int count_physical_cores() {
+    cpu_set_t allowed;
+    CPU_ZERO(&allowed);
+    if (sched_getaffinity(0, sizeof allowed, &allowed) != 0) {
+        return static_cast<int>(std::max(1U, std::thread::hardware_concurrency()));
+    }
+    std::set<std::pair<long, long>> cores;
+    for (std::size_t cpu = 0; cpu < static_cast<std::size_t>(CPU_SETSIZE); ++cpu) {
+        if (CPU_ISSET(cpu, &allowed) == 0) {
+            continue;
+        }
+        const std::string topology = std::format("/sys/devices/system/cpu/cpu{}/topology/", cpu);
+        const long package = read_number(topology + "physical_package_id");
+        const long core = read_number(topology + "core_id");
+        if (package < 0 || core < 0) {
+            return std::max(1, CPU_COUNT(&allowed));
+        }
+        cores.emplace(package, core);
+    }
+    return std::max(1, static_cast<int>(cores.size()));
+}
 
 /// The count last passed to each library, 0 for none yet.
 std::atomic<int> openblas_threads{0};
@@ -175,17 +215,31 @@ void reference_product(Index m, Index n, Index k, const Scalar* a, const Scalar*
     }
 }
 
-/// Each thread packs into buffers of its own, allocated once.
+/// The blocked product on matmul_threads() threads (one for small products). Each calling
+/// thread keeps its own buffers, allocated once and grown when more threads are wanted: a
+/// block of A for each worker, one panel of B for all of them.
 template <bool avx2>
 void blocked_product(Index m, Index n, Index k, const Scalar* a, const Scalar* b, Scalar* out) {
-    thread_local std::vector<float> packed_a(avx2 ? blocked_kernels::avx2::packed_a_size()
-                                                  : blocked_kernels::generic::packed_a_size());
-    thread_local std::vector<float> packed_b(avx2 ? blocked_kernels::avx2::packed_b_size()
-                                                  : blocked_kernels::generic::packed_b_size());
+    const int threads = detail::threads_for_product(
+        static_cast<double>(m) * static_cast<double>(n) * static_cast<double>(k));
+    const std::size_t a_size =
+        avx2 ? blocked_kernels::avx2::packed_a_size() : blocked_kernels::generic::packed_a_size();
+    const std::size_t b_size =
+        avx2 ? blocked_kernels::avx2::packed_b_size() : blocked_kernels::generic::packed_b_size();
+    thread_local std::vector<float> packed_a;
+    thread_local std::vector<float> packed_b;
+    if (packed_a.size() < a_size * static_cast<std::size_t>(threads)) {
+        packed_a.resize(a_size * static_cast<std::size_t>(threads));
+    }
+    if (packed_b.size() < b_size) {
+        packed_b.resize(b_size);
+    }
     if constexpr (avx2) {
-        blocked_kernels::avx2::multiply(m, n, k, a, b, out, packed_a.data(), packed_b.data());
+        blocked_kernels::avx2::multiply(m, n, k, a, b, out, packed_a.data(), packed_b.data(),
+                                        threads);
     } else {
-        blocked_kernels::generic::multiply(m, n, k, a, b, out, packed_a.data(), packed_b.data());
+        blocked_kernels::generic::multiply(m, n, k, a, b, out, packed_a.data(), packed_b.data(),
+                                           threads);
     }
 }
 
@@ -320,6 +374,35 @@ void set_matmul_threads(int threads) {
     }
     // Passed on before the next product; with 0, a library already loaded keeps its count.
     requested_threads.store(threads);
+}
+
+int physical_cores() {
+    static const int cores = count_physical_cores();
+    return cores;
+}
+
+namespace detail {
+
+int threads_for_product(double multiply_adds) {
+    // Below a 128 x 128 x 128 product, waking the other threads costs more than they save.
+    constexpr double smallest_threaded_product = 128.0 * 128.0 * 128.0;
+    return multiply_adds < smallest_threaded_product ? 1 : matmul_threads();
+}
+
+} // namespace detail
+
+int matmul_threads() {
+    if (const int requested = requested_threads.load(); requested > 0) {
+        return requested;
+    }
+    if (const char* text = std::getenv("OMP_NUM_THREADS"); text != nullptr) {
+        // The first number of a list such as "4,2" (OpenMP's levels of nesting).
+        const int value = std::atoi(text);
+        if (value > 0) {
+            return value;
+        }
+    }
+    return physical_cores();
 }
 
 Tensor matmul(const Tensor& a, const Tensor& b, MatmulBackend backend) {

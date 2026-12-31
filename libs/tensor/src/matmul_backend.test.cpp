@@ -88,6 +88,43 @@ TEST(MatmulBackend, TheOthersAgreeUpToRounding) {
     }
 }
 
+TEST(MatmulBackend, TheNumberOfThreadsDoesNotChangeTheResult) {
+    RandomNumberGenerator random_number_generator{5};
+    // Large enough to be split between threads; uneven in every direction.
+    const std::tuple<Index, Index, Index> shapes[] = {
+        {200, 300, 250}, {97, 600, 1100}, {7, 300, 1100}};
+    for (const auto& [m, k, n] : shapes) {
+        const Tensor a = random_matrix(m, k, random_number_generator);
+        const Tensor b = random_matrix(k, n, random_number_generator);
+        const Tensor reference = matmul(a, b, MatmulBackend::reference);
+        for (const MatmulBackend backend : {MatmulBackend::blocked, MatmulBackend::blocked_avx2}) {
+            if (!is_available(backend)) {
+                continue;
+            }
+            set_matmul_threads(1);
+            const Tensor one_thread = matmul(a, b, backend);
+            for (const int threads : {2, 3, 6, 7}) {
+                set_matmul_threads(threads);
+                EXPECT_EQ(matmul(a, b, backend), one_thread)
+                    << to_string(backend) << " on " << threads << " threads, " << m << " x " << k
+                    << " x " << n;
+            }
+            if (backend == MatmulBackend::blocked) {
+                EXPECT_EQ(one_thread, reference); // still the reference loop's floats
+            }
+        }
+    }
+    set_matmul_threads(0);
+}
+
+TEST(MatmulBackend, CountsThreadsAndCores) {
+    EXPECT_GE(physical_cores(), 1);
+    set_matmul_threads(3);
+    EXPECT_EQ(matmul_threads(), 3);
+    set_matmul_threads(0);
+    EXPECT_GE(matmul_threads(), 1);
+}
+
 TEST(MatmulBackend, EmptyProductsAreZeros) {
     for (const MatmulBackend backend : matmul_backends()) {
         if (!is_available(backend)) {

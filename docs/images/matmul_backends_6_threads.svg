@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="380" viewBox="0 0 560 380" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<defs><clipPath id="plot-area"><rect x="66.0" y="86.0" width="474.0" height="244.0"/></clipPath></defs>
+<text x="66.0" y="28.0" font-size="15" font-weight="600" fill="#191919">Dense n x n times n x n: multiply-adds per nanosecond (6 threads)</text>
+<line x1="66.0" y1="48.0" x2="84.0" y2="48.0" stroke="#f47230" stroke-width="2"/>
+<text x="92.0" y="48.0" font-size="12" fill="#191919" dominant-baseline="middle">reference</text>
+<line x1="169.4" y1="48.0" x2="187.4" y2="48.0" stroke="#00b894" stroke-width="2"/>
+<text x="195.4" y="48.0" font-size="12" fill="#191919" dominant-baseline="middle">blocked</text>
+<line x1="259.6" y1="48.0" x2="277.6" y2="48.0" stroke="#f2a600" stroke-width="2"/>
+<text x="285.6" y="48.0" font-size="12" fill="#191919" dominant-baseline="middle">blocked-avx2</text>
+<line x1="382.8" y1="48.0" x2="400.8" y2="48.0" stroke="#ee7fac" stroke-width="2"/>
+<text x="408.8" y="48.0" font-size="12" fill="#191919" dominant-baseline="middle">openblas</text>
+<line x1="66.0" y1="68.0" x2="84.0" y2="68.0" stroke="#008a17" stroke-width="2"/>
+<text x="92.0" y="68.0" font-size="12" fill="#191919" dominant-baseline="middle">mkl</text>
+<line x1="66.0" y1="330.0" x2="540.0" y2="330.0" stroke="#e5e5e5" stroke-width="1"/>
+<text x="58.0" y="330.0" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">1</text>
+<line x1="66.0" y1="248.7" x2="540.0" y2="248.7" stroke="#e5e5e5" stroke-width="1"/>
+<text x="58.0" y="248.7" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">10</text>
+<line x1="66.0" y1="167.3" x2="540.0" y2="167.3" stroke="#e5e5e5" stroke-width="1"/>
+<text x="58.0" y="167.3" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">10²</text>
+<line x1="66.0" y1="86.0" x2="540.0" y2="86.0" stroke="#e5e5e5" stroke-width="1"/>
+<text x="58.0" y="86.0" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">10³</text>
+<line x1="66.0" y1="86.0" x2="66.0" y2="330.0" stroke="#e5e5e5" stroke-width="1"/>
+<text x="66.0" y="348.0" font-size="11" fill="#666666" text-anchor="middle">10</text>
+<line x1="224.0" y1="86.0" x2="224.0" y2="330.0" stroke="#e5e5e5" stroke-width="1"/>
+<text x="224.0" y="348.0" font-size="11" fill="#666666" text-anchor="middle">10²</text>
+<line x1="382.0" y1="86.0" x2="382.0" y2="330.0" stroke="#e5e5e5" stroke-width="1"/>
+<text x="382.0" y="348.0" font-size="11" fill="#666666" text-anchor="middle">10³</text>
+<line x1="540.0" y1="86.0" x2="540.0" y2="330.0" stroke="#e5e5e5" stroke-width="1"/>
+<text x="540.0" y="348.0" font-size="11" fill="#666666" text-anchor="middle">10⁴</text>
+<line x1="66.0" y1="330.0" x2="540.0" y2="330.0" stroke="#666666" stroke-width="1"/>
+<text x="303.0" y="368.0" font-size="12" fill="#191919" text-anchor="middle">n</text>
+<text transform="translate(16.0 208.0) rotate(-90)" font-size="12" fill="#191919" text-anchor="middle">multiply-adds per ns</text>
+<g clip-path="url(#plot-area)">
+<polyline points="98.25,280.19 145.81,275.48 193.38,269.29 240.94,268.65 288.50,270.70 336.06,282.75 383.63,305.41 431.19,306.77" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="98.25,267.60 145.81,254.82 193.38,245.40 240.94,217.51 288.50,203.25 336.06,200.84 383.63,212.86 431.19,217.86" fill="none" stroke="#00b894" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="98.25,247.83 145.81,223.35 193.38,208.04 240.94,185.53 288.50,165.83 336.06,166.86 383.63,165.40 431.19,167.20" fill="none" stroke="#f2a600" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="98.25,247.83 145.81,225.49 193.38,204.93 240.94,173.68 288.50,163.61 336.06,164.05 383.63,164.67 431.19,166.82" fill="none" stroke="#ee7fac" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="98.25,247.83 145.81,210.11 193.38,192.20 240.94,167.04 288.50,160.10 336.06,158.27 383.63,163.88 431.19,178.45" fill="none" stroke="#008a17" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+</svg>

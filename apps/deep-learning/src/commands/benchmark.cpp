@@ -282,7 +282,7 @@ void benchmark_density(const BenchmarkOptions& options) {
         const Tensor a_dense = random_dense(n, n, random_number_generator);
         std::cout << std::format("\nThe dense product with each backend ({} thread{}), and the "
                                  "density below which the sparse one is faster:\n",
-                                 options.threads == 0 ? std::string("the library's own number of")
+                                 options.threads == 0 ? std::string("each one's own number of")
                                                       : std::to_string(options.threads),
                                  options.threads == 1 ? "" : "s");
         std::cout << std::format("{:<13} {:>10} {:>13} {:>11}  {}\n", "backend", "time",
@@ -402,7 +402,7 @@ void benchmark_dense(const BenchmarkOptions& options) {
     const std::vector<MatmulBackend> backends = chosen_backends(options.backend_names);
     std::cout << std::format("Dense n x n times n x n, multiply-adds per nanosecond ({} thread{}); "
                              "the fastest of repeated runs\n",
-                             options.threads == 0 ? std::string("the library's own number of")
+                             options.threads == 0 ? std::string("each one's own number of")
                                                   : std::to_string(options.threads),
                              options.threads == 1 ? "" : "s");
     std::cout << std::format("{:>6} {:>9}", "n", "B");
@@ -442,6 +442,7 @@ void benchmark_dense(const BenchmarkOptions& options) {
     }
     std::cout << std::format("matmul(a, b) uses {} here (choose with --matmul or $DL_MATMUL)\n",
                              to_string(matmul_backend()));
+    std::cout << std::format("Physical cores this process may use: {}\n", physical_cores());
     if (!options.figures_directory.empty()) {
         std::vector<plot::Series> series;
         for (std::size_t i = 0; i < backends.size(); ++i) {
@@ -450,12 +451,19 @@ void benchmark_dense(const BenchmarkOptions& options) {
                               .y = rates[i],
                               .color = std::string(backend_color(backends[i]))});
         }
-        const auto path = std::filesystem::path(options.figures_directory) / "matmul_backends.svg";
+        // matmul_backends.svg on one thread, matmul_backends_6_threads.svg on six, ...
+        const auto path =
+            std::filesystem::path(options.figures_directory) /
+            (options.threads == 1 ? std::string("matmul_backends.svg")
+                                  : std::format("matmul_backends_{}_threads.svg", options.threads));
         plot::save_svg(
-            path, plot::Figure{.title = "Dense n x n times n x n: multiply-adds per nanosecond",
-                               .x_axis = {.label = "n", .logarithmic = true},
-                               .y_axis = {.label = "multiply-adds per ns", .logarithmic = true},
-                               .series = std::move(series)});
+            path,
+            plot::Figure{.title = std::format("Dense n x n times n x n: multiply-adds per "
+                                              "nanosecond ({} thread{})",
+                                              options.threads, options.threads == 1 ? "" : "s"),
+                         .x_axis = {.label = "n", .logarithmic = true},
+                         .y_axis = {.label = "multiply-adds per ns", .logarithmic = true},
+                         .series = std::move(series)});
         std::cout << std::format("Wrote {}\n", path.string());
     }
 }
@@ -525,7 +533,9 @@ void register_benchmark_command(CLI::App& app) {
                             "Also write the figure here as SVG");
         command
             ->add_option("--threads", options->threads,
-                         "Threads OpenBLAS and MKL may use (0: their own choice); ours use one")
+                         "Threads the products may use (0: each one's own choice, the physical "
+                         "cores for our blocked loops and the sparse products); the reference "
+                         "loop uses one")
             ->check(CLI::NonNegativeNumber)
             ->capture_default_str();
         command->callback([options, run] {

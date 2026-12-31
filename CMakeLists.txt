@@ -25,6 +25,7 @@ endif()
 find_package(CLI11 REQUIRED)
 find_package(nlohmann_json REQUIRED)
 find_package(ONNX REQUIRED)
+find_package(OpenMP REQUIRED) # threads of the blocked matrix product (GCC's libgomp)
 
 if(DL_BUILD_TESTS)
     find_package(GTest REQUIRED)
