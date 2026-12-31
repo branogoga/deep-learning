@@ -18,11 +18,18 @@
 #include "commands/sentiment.hpp"
 #include "commands/separability.hpp"
 #include "commands/spoken_word.hpp"
+#include "dl/tensor/matmul_backend.hpp"
 
 int main(int argc, char** argv) {
     CLI::App app{
         "deep-learning (alias: dl) - neural networks from scratch, from a single neuron to U-Net"};
     app.require_subcommand(1);
+    // Before the command's name: dl --matmul blocked train ...
+    app.add_option_function<std::string>(
+        "--matmul",
+        [](const std::string& name) { dl::set_matmul_backend(dl::parse_matmul_backend(name)); },
+        "Dense matrix product backend: auto (default: the fastest here; also $DL_MATMUL), "
+        "reference, blocked, blocked-avx2, openblas, mkl");
 
     auto* train = app.add_subcommand("train", "Train a model");
     auto* predict = app.add_subcommand("predict", "Run a trained model");

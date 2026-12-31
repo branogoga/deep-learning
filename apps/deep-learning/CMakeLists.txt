@@ -229,7 +229,8 @@ if(DL_BUILD_TESTS)
         PASS_REGULAR_EXPRESSION "radius \\(mean\\) +0\\.9997")
 
     # The benchmarks at tiny sizes, measured once: they must run, and every sparse product must
-    # equal its dense counterpart ("NO" in the equal column fails the test).
+    # equal its dense counterpart ("NO" at the end of a line, in the equal column, fails the
+    # test; OpenBLAS's own description has NO_AFFINITY in it).
     add_test(NAME cli.benchmark_density
         COMMAND deep-learning benchmark density --size 96 --minimum-seconds 0)
     add_test(NAME cli.benchmark_cache
@@ -238,9 +239,29 @@ if(DL_BUILD_TESTS)
         COMMAND deep-learning benchmark sparse-sparse --size 96 --minimum-seconds 0)
     set_tests_properties(cli.benchmark_density cli.benchmark_sparse_sparse PROPERTIES
         PASS_REGULAR_EXPRESSION " yes"
-        FAIL_REGULAR_EXPRESSION " NO")
+        FAIL_REGULAR_EXPRESSION " NO\n")
     set_tests_properties(cli.benchmark_cache PROPERTIES
         PASS_REGULAR_EXPRESSION "4096 +16 kB")
+    # Every backend available here; the blocked one gives exactly the reference loop's floats.
+    add_test(NAME cli.benchmark_dense
+        COMMAND deep-learning benchmark dense --size 64 --minimum-seconds 0)
+    set_tests_properties(cli.benchmark_dense PROPERTIES
+        PASS_REGULAR_EXPRESSION "blocked +0  cache blocks")
+    # The backend matmul uses: chosen on the command line, from the environment, or wrong.
+    add_test(NAME cli.matmul_option
+        COMMAND deep-learning --matmul reference benchmark dense --size 16 --minimum-seconds 0
+                --backends blocked)
+    set_tests_properties(cli.matmul_option PROPERTIES
+        PASS_REGULAR_EXPRESSION "matmul\\(a, b\\) uses reference here")
+    add_test(NAME cli.matmul_environment
+        COMMAND deep-learning benchmark dense --size 16 --minimum-seconds 0 --backends blocked)
+    set_tests_properties(cli.matmul_environment PROPERTIES
+        ENVIRONMENT "DL_MATMUL=blocked"
+        PASS_REGULAR_EXPRESSION "matmul\\(a, b\\) uses blocked here")
+    add_test(NAME cli.matmul_unknown
+        COMMAND deep-learning --matmul cuda benchmark dense --size 16 --minimum-seconds 0)
+    set_tests_properties(cli.matmul_unknown PROPERTIES
+        PASS_REGULAR_EXPRESSION "unknown matrix product backend 'cuda'")
 
     # The examples from the README must learn exactly the function they were trained on.
     function(dl_add_cli_example name expected_output)

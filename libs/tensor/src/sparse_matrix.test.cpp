@@ -7,6 +7,7 @@
 
 #include "dl/core/random_number_generator.hpp"
 #include "dl/tensor/input_batch.hpp"
+#include "dl/tensor/matmul_backend.hpp"
 
 namespace dl {
 namespace {
@@ -101,9 +102,12 @@ TEST(SparseMatrix, ProductsEqualTheDenseOnesBitForBit) {
     const SparseMatrix sparse = SparseMatrix::from_dense(sparse_as_dense);
     const Tensor right = random_dense(30, 4, random_number_generator);
     const Tensor left = random_dense(5, 20, random_number_generator);
-    // EXPECT_EQ, not EXPECT_NEAR: the same products are added in the same order.
-    EXPECT_EQ(matmul(sparse, right), matmul(sparse_as_dense, right));
-    EXPECT_EQ(matmul(left, sparse), matmul(left, sparse_as_dense));
+    // EXPECT_EQ, not EXPECT_NEAR: the same products are added in the same order as in the
+    // reference loop (and the blocked one). The libraries add them in other orders.
+    for (const MatmulBackend backend : {MatmulBackend::reference, MatmulBackend::blocked}) {
+        EXPECT_EQ(matmul(sparse, right), matmul(sparse_as_dense, right, backend));
+        EXPECT_EQ(matmul(left, sparse), matmul(left, sparse_as_dense, backend));
+    }
 }
 
 TEST(SparseMatrix, ProductsRejectMismatchedShapes) {
@@ -185,8 +189,9 @@ TEST(SparseMatrix, SparseTimesSparseEqualsDenseBitForBit) {
         }
     }
     const SparseMatrix product = matmul(SparseMatrix::from_dense(a), SparseMatrix::from_dense(b));
-    EXPECT_EQ(product.to_dense(), matmul(a, b));
-    EXPECT_EQ(product, SparseMatrix::from_dense(matmul(a, b)));
+    const Tensor dense_product = matmul(a, b, MatmulBackend::reference);
+    EXPECT_EQ(product.to_dense(), dense_product);
+    EXPECT_EQ(product, SparseMatrix::from_dense(dense_product));
 }
 
 } // namespace

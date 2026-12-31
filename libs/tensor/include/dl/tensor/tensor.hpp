@@ -92,7 +92,8 @@ Tensor operator*(Tensor lhs, const Tensor& rhs); ///< Hadamard product.
 Tensor operator*(Tensor lhs, Scalar factor);
 Tensor operator*(Scalar factor, Tensor rhs);
 
-/// Matrix product of two rank-2 tensors: (m x k) * (k x n) -> (m x n).
+/// Matrix product of two rank-2 tensors: (m x k) * (k x n) -> (m x n), computed by the backend
+/// matmul_backend() names (matmul_backend.hpp): the fastest this computer has, unless chosen.
 Tensor matmul(const Tensor& a, const Tensor& b);
 
 /// Transpose of a rank-2 tensor.

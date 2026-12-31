@@ -105,20 +105,22 @@ private:
 };
 
 /// Sparse (m x k) * dense (k x n) -> dense (m x n). Work is proportional to the non-zeros of
-/// `a` times n. For finite values the result equals matmul(a.to_dense(), b) bit for bit: the same
-/// products are added in the same order, only the zero ones are skipped.
+/// `a` times n. For finite values the result equals the reference dense product
+/// matmul(a.to_dense(), b, MatmulBackend::reference) bit for bit: the same products are added in
+/// the same order, only the zero ones are skipped.
 Tensor matmul(const SparseMatrix& a, const Tensor& b);
 
-/// Dense (m x k) * sparse (k x n) -> dense (m x n), equal bit for bit to matmul(a, b.to_dense())
-/// for finite values (in the dense product, 0 * infinity would give NaN).
+/// Dense (m x k) * sparse (k x n) -> dense (m x n), equal bit for bit to the reference
+/// matmul(a, b.to_dense(), MatmulBackend::reference) for finite values (in the dense product,
+/// 0 * infinity would give NaN).
 Tensor matmul(const Tensor& a, const SparseMatrix& b);
 
 /// Sparse (m x k) * sparse (k x n) -> sparse (m x n), row by row (Gustavson's algorithm): row i
 /// of the product adds up a(i, p) times row p of `b` over the p where a(i, p) is not 0, in a
 /// dense row of n accumulators, and then stores the columns it touched, in order. The work is
 /// one multiply-add per pair of non-zeros a(i, p), b(p, j), plus sorting each row's columns.
-/// Values that add up to exactly 0 are not stored; the others equal those of
-/// matmul(a.to_dense(), b.to_dense()) bit for bit, for finite values.
+/// Values that add up to exactly 0 are not stored; the others equal those of the reference
+/// matmul(a.to_dense(), b.to_dense(), MatmulBackend::reference) bit for bit, for finite values.
 SparseMatrix matmul(const SparseMatrix& a, const SparseMatrix& b);
 
 SparseMatrix transpose(const SparseMatrix& matrix);

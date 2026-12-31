@@ -16,6 +16,7 @@
 #include "dl/data/logic_gates.hpp"
 #include "dl/models/dense_io.hpp"
 #include "dl/tensor/eigen_decomposition.hpp"
+#include "dl/tensor/matmul_backend.hpp"
 #include "dl/testing/gradient_check.hpp"
 
 namespace dl::models {
@@ -296,6 +297,8 @@ TEST(LogisticRegression, OnnxRuntimeMatchesPrediction) {
 TEST(LogisticRegression, SparseInputsTrainExactlyLikeDenseOnes) {
     // 300 samples with 40 inputs, about 10% of them not 0 (like word counts). The label is 1
     // when the first ten inputs add up to more than the next ten.
+    // Exactly: the sparse products add in the reference loop's order; the libraries' don't.
+    const ScopedMatmulBackend reference{MatmulBackend::reference};
     RandomNumberGenerator random_number_generator{17};
     data::Dataset dense{.inputs = Tensor({300, 40}), .targets = Tensor({300, 1})};
     for (Index sample = 0; sample < 300; ++sample) {

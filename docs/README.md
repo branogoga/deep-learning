@@ -40,7 +40,9 @@ build instructions are in the [main README](../README.md).
    a bag of words can't see (negation, word order).
 5. [Sparse and dense matrices: memory, speed and the caches](part-2-classification/2.5-sparse-and-dense.md):
    when sparse saves memory and time, sparse × dense and sparse × sparse (fill-in), cache
-   lines and the memory hierarchy, prefetching, and a dependency chain, all measured.
+   lines and the memory hierarchy, prefetching, a dependency chain, and faster dense products
+   (cache blocks, AVX2, OpenBLAS, Intel MKL) with where sparse pays off against each, all
+   measured.
 6. [Is this word "yes" or "no"? Sound as numbers](part-2-classification/2.6-spoken-words.md):
    sampling and WAV files, the Fourier transform and the FFT from scratch, windows and leakage,
    spectrograms and the mel scale, one neuron on Speech Commands, and why it can't follow a word

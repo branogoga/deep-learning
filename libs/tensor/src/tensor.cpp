@@ -135,30 +135,6 @@ Tensor operator*(Scalar s, Tensor rhs) {
     return rhs *= s;
 }
 
-Tensor matmul(const Tensor& a, const Tensor& b) {
-    require_rank(a, 2, "matmul");
-    require_rank(b, 2, "matmul");
-    const Index m = a.dim(0);
-    const Index k = a.dim(1);
-    const Index n = b.dim(1);
-    if (b.dim(0) != k) {
-        throw std::invalid_argument(std::format("matmul: inner dimensions differ: {} * {}",
-                                                to_string(a.shape()), to_string(b.shape())));
-    }
-
-    Tensor out = Tensor::zeros({m, n});
-    // i-k-j loop order walks b and out row by row (cache friendly for row-major storage).
-    for (Index i = 0; i < m; ++i) {
-        for (Index p = 0; p < k; ++p) {
-            const Scalar a_ip = a(i, p);
-            for (Index j = 0; j < n; ++j) {
-                out(i, j) += a_ip * b(p, j);
-            }
-        }
-    }
-    return out;
-}
-
 Tensor transpose(const Tensor& m) {
     require_rank(m, 2, "transpose");
     const Index rows = m.dim(0);

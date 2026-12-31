@@ -8,6 +8,7 @@
 
 #include "dl/core/random_number_generator.hpp"
 #include "dl/loss-function/mean_squared_error.hpp"
+#include "dl/tensor/matmul_backend.hpp"
 #include "dl/testing/gradient_check.hpp"
 
 namespace dl::neural_network {
@@ -187,6 +188,8 @@ TEST(Dense, RejectsBadShapes) {
 }
 
 TEST(Dense, SparseInputsGiveExactlyTheDenseResults) {
+    // The sparse products add in the reference loop's order; the libraries' don't.
+    const ScopedMatmulBackend reference{MatmulBackend::reference};
     RandomNumberGenerator random_number_generator{3};
     // 6 samples, 10 inputs, mostly zeros (one row entirely).
     Tensor dense_inputs({6, 10});

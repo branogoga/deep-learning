@@ -22,6 +22,12 @@ docker run --rm -it -v "$PWD:/workspace" \
     dl-dev bash
 ```
 
+The image (about 1.5 GB) includes OpenBLAS and Intel MKL for the matrix product backends of
+[chapter 2.5](docs/part-2-classification/2.5-sparse-and-dense.md). MKL is installed in a build
+stage of its own, and only its 400 MB of run-time libraries are copied into the image, not the
+2.6 GB of the whole oneAPI installation. Without either library the program still builds and
+runs, with its own matrix products.
+
 ## Build and test
 
 ```sh
@@ -59,7 +65,7 @@ the tests, lists the interesting edge cases, and ends with exercises.
 | [2.2 Two groups of points: boundaries and probabilities](docs/part-2-classification/2.2-two-clusters.md) | Two overlapping Gaussian clouds; the best possible (Bayes) classifier, calibration, unbalanced classes, outliers | `dl train clusters` |
 | [2.3 Real data: flowers and tumors](docs/part-2-classification/2.3-flowers-and-tumors.md) | Iris flowers and breast cancer biopsies; confusion matrix, precision and recall, thresholds, ROC curve, correlated weights, measuring feature dependence (correlations, VIF, eigenvalues), principal component analysis, a class in the middle | `dl train breast-cancer` |
 | [2.4 Movie reviews: words as inputs](docs/part-2-classification/2.4-movie-reviews.md) | 50,000 IMDB reviews as a bag of words; tokenizing, vocabulary and Zipf's law, sparse inputs, weights as log-odds, the learning rate from the largest eigenvalue, why rare words learn slowly, negation and word pairs | `dl train sentiment` |
-| [2.5 Sparse and dense matrices: memory, speed and the caches](docs/part-2-classification/2.5-sparse-and-dense.md) | When a sparse matrix saves memory and time; sparse × dense and sparse × sparse (fill-in), cache lines, L1/L2/L3, prefetching, a dependency chain, measured with benchmarks | `dl benchmark density` |
+| [2.5 Sparse and dense matrices: memory, speed and the caches](docs/part-2-classification/2.5-sparse-and-dense.md) | When a sparse matrix saves memory and time; sparse × dense and sparse × sparse (fill-in), cache lines, L1/L2/L3, prefetching, a dependency chain; faster dense products (cache blocks, AVX2 chosen at run time, OpenBLAS, MKL) and where sparse pays off against each, measured with benchmarks | `dl benchmark density` |
 | [2.6 Is this word "yes" or "no"? Sound as numbers](docs/part-2-classification/2.6-spoken-words.md) | Sampling and WAV files, the discrete Fourier transform and the FFT from scratch, windows and leakage, spectrograms and the mel scale; one neuron on the spectrogram (93% on new speakers) and why it fails when the word moves | `dl train spoken-word` |
 | [2.7 Is this the same person? Eigenfaces](docs/part-2-classification/2.7-faces.md) | Photos as vectors and the nearest photo, principal components of 10,304 pixels by the Gram trick, eigenfaces and rebuilding a face; identification against verification, false accepts and false rejects; what brightness and shifts do | `dl train eigenfaces` |
 | [2.8 Where one neuron fails: XOR](docs/part-2-classification/2.8-xor.md) | Why no line separates XOR, how few Boolean functions one neuron can compute; made-up features (a product, squares) and a hidden layer of gates; a disc inside a ring and two half-moons | `dl train xor --features gates` |
@@ -99,7 +105,7 @@ ONNX checker, and tests run it in ONNX Runtime to compare the results with our o
 | Path | Contents |
 |---|---|
 | `libs/core` | `Scalar`/`Index` types, seeded `RandomNumberGenerator` (header-only) |
-| `libs/tensor` | Row-major N-d `Tensor`, elementwise ops, `matmul`, `transpose`, `symmetric_eigen_decomposition`; `SparseMatrix` (compressed sparse rows) for data that is mostly zeros, usable wherever a dense batch is, and sparse × sparse products |
+| `libs/tensor` | Row-major N-d `Tensor`, elementwise ops, `matmul`, `transpose`, `symmetric_eigen_decomposition`; `SparseMatrix` (compressed sparse rows) for data that is mostly zeros, usable wherever a dense batch is, and sparse × sparse products; dense `matmul` backends chosen at run time (the reference loop, our cache-blocked one for plain x86-64 or AVX2 and FMA, OpenBLAS, Intel MKL) |
 | `libs/text` | Text to inputs: `tokenize`, `with_word_pairs`, a `Vocabulary` built from training documents, `bag_of_words` (a sparse matrix of presence or counts) |
 | `libs/image` | Grayscale pictures: `read_pgm` / `write_pgm`, `write_png` (uncompressed, no library), `resize`, `montage`, `normalized_brightness`, `load_face_photos` (a folder per person) |
 | `libs/audio` | Sound to inputs: `read_wav` / `write_wav` (16-bit PCM), `discrete_fourier_transform` and `fast_fourier_transform`, `hann_window`, `spectrogram`, `mel_filterbank`, `log_mel_spectrogram`, `load_speech_commands` with a speaker split |
@@ -265,7 +271,8 @@ loss, classification instead of regression.
   architecture is measured on the same task.
 - ✅ **[Sparse and dense matrices](docs/part-2-classification/2.5-sparse-and-dense.md):** how each is stored and multiplied, what fits in the caches,
   and at which density a sparse matrix starts to save memory and time (sparse times dense, and
-  sparse times sparse), measured with a benchmark command.
+  sparse times sparse), measured with benchmark commands; the dense product with cache blocks,
+  with and without AVX2, against OpenBLAS and Intel MKL, chosen when the program runs.
 - ✅ **[Is this word "yes" or "no"? (sound, part 1)](docs/part-2-classification/2.6-spoken-words.md):** one-second recordings from Google Speech
   Commands turned into numbers: sampling, the discrete Fourier transform and the FFT (written
   and tested from scratch), windows, spectrograms and the mel scale. One sigmoid neuron on the
@@ -318,13 +325,13 @@ loaders.
   clothing (shirt, sneaker, bag, …). A harder drop-in replacement for MNIST.
 - **Compare training techniques:** train the same network with plain gradient descent vs. Adam,
   with and without dropout, and compare how fast and how well each learns.
-- **Fast matrix multiplication:** MNIST is where speed first matters, so make the product fast
-  step by step and measure each step with `dl benchmark`: the naive loop, the loop order, cache
-  blocking (tiles that fit L1 and L2), a register micro-kernel, AVX2 with fused multiply-add
-  (`-march=native`), several cores with OpenMP, and OpenBLAS as the reference. Each step tested
-  against the naive product. In theory only: Strassen's algorithm (7 multiplications instead of
-  8, O(n^2.81)), where it would pay off and why its rounding error grows, and why the
-  asymptotically faster ones are never used. The same tiling ideas return in GPU kernels.
+- **Fast matrix multiplication:** MNIST is where speed first matters. Chapter 2.5 already has
+  the single-core steps (cache blocking, a register tile, AVX2 with fused multiply-add chosen at
+  run time) and OpenBLAS and MKL to compare with. What remains: how much of MNIST's training
+  time each of them saves, several cores with OpenMP for our own loops, and, in theory only,
+  Strassen's algorithm (7 multiplications instead of 8, O(n^2.81)), where it would pay off and
+  why its rounding error grows, and why the asymptotically faster ones are never used. The same
+  tiling ideas return in GPU kernels.
 
 **6. Autograd**\
 *Technology:* reverse-mode automatic differentiation over a computation graph. Layers only
@@ -335,8 +342,8 @@ define their forward pass; gradients are computed automatically.
   stage 1–5 results exactly.
 
 **7. Convolutional networks (CNN)**\
-*Technology:* `Conv2d` (im2col + `matmul`), pooling, and a faster CPU `matmul` (OpenMP or
-BLAS), the baseline for the GPU backends of branch G.
+*Technology:* `Conv2d` (im2col + `matmul`), pooling, and a multi-core CPU `matmul` (OpenMP,
+or the BLAS backends of 2.5 with all their threads), the baseline for the GPU backends of branch G.
 - **Handwritten digit recognition with a CNN (LeNet-5):** MNIST again, now with convolutions.
   About 99% accuracy with fewer weights than the MLP, because the same small filters (edges,
   strokes) are reused across the whole image.
