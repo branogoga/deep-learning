@@ -82,8 +82,7 @@ TrainResult train_logistic_regression(neural_network::Dense& layer,
     }
 
     const neural_network::Sigmoid sigmoid;
-    const optimizer::StochasticGradientDescent stochastic_gradient_descent{
-        configuration.learning_rate};
+    optimizer::StochasticGradientDescent stochastic_gradient_descent{configuration.learning_rate};
     Scalar current_loss = 0;
 
     for (Index epoch = 1; epoch <= configuration.epochs; ++epoch) {

@@ -23,8 +23,7 @@ TrainResult train_dense_regression(neural_network::Dense& layer, const data::Dat
         throw std::invalid_argument("train_dense_regression: l2_regularization must be >= 0");
     }
 
-    const optimizer::StochasticGradientDescent stochastic_gradient_descent{
-        configuration.learning_rate};
+    optimizer::StochasticGradientDescent stochastic_gradient_descent{configuration.learning_rate};
     Scalar loss_value = 0;
 
     for (Index epoch = 1; epoch <= configuration.epochs; ++epoch) {

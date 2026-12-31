@@ -63,6 +63,7 @@ the tests, lists the interesting edge cases, and ends with exercises.
 | [2.6 Is this word "yes" or "no"? Sound as numbers](docs/part-2-classification/2.6-spoken-words.md) | Sampling and WAV files, the discrete Fourier transform and the FFT from scratch, windows and leakage, spectrograms and the mel scale; one neuron on the spectrogram (93% on new speakers) and why it fails when the word moves | `dl train spoken-word` |
 | [2.7 Is this the same person? Eigenfaces](docs/part-2-classification/2.7-faces.md) | Photos as vectors and the nearest photo, principal components of 10,304 pixels by the Gram trick, eigenfaces and rebuilding a face; identification against verification, false accepts and false rejects; what brightness and shifts do | `dl train eigenfaces` |
 | [2.8 Where one neuron fails: XOR](docs/part-2-classification/2.8-xor.md) | Why no line separates XOR, how few Boolean functions one neuron can compute; made-up features (a product, squares) and a hidden layer of gates; a disc inside a ring and two half-moons | `dl train xor --features gates` |
+| [2.9 Optimizers: better ways down the hill](docs/part-2-classification/2.9-optimizers.md) | Gradient descent, momentum, Nesterov, AdaGrad, RMSProp, Adam, L-BFGS and Newton's method on a narrow valley, Rosenbrock's function, the tumors and the movie reviews; the condition number, learning rates per weight, curvature measured or learned, mini-batches; the matching chapter of Numerical Recipes and when to choose which | `dl optimizers --problem valley` |
 
 Later parts follow the [roadmap](#roadmap). The [docs](docs/README.md) folder has the same list.
 
@@ -104,7 +105,7 @@ ONNX checker, and tests run it in ONNX Runtime to compare the results with our o
 | `libs/audio` | Sound to inputs: `read_wav` / `write_wav` (16-bit PCM), `discrete_fourier_transform` and `fast_fourier_transform`, `hann_window`, `spectrogram`, `mel_filterbank`, `log_mel_spectrogram`, `load_speech_commands` with a speaker split |
 | `libs/neural-network` | `Parameter` (a value tensor + its gradient), layers (`Dense`, the `Sigmoid` activation) with hand-written `backward()`; `Dense` also takes sparse inputs |
 | `libs/loss-function` | Loss functions and their gradients (`mean_squared_error`, `binary_cross_entropy`) |
-| `libs/optimizer` | Optimizers (`StochasticGradientDescent`) |
+| `libs/optimizer` | The `Optimizer` interface: `StochasticGradientDescent`, `Momentum` (also Nesterov), `AdaGrad`, `RmsProp`, `Adam` (AdamW with weight decay), `make_optimizer`; `minimize_lbfgs` |
 | `libs/data` | `Dataset` (inputs and targets as matrices; `SparseDataset` for sparse inputs), generators `make_linear`, `make_sine`, `make_logic_gate`, `make_gaussian_clusters` and `make_shape` (a disc in a ring, two moons), `quadratic_features`, feature `Standardization`, `PolynomialFeatures` (power, Legendre, Chebyshev), `read_numeric_csv` and `read_csv`, `correlation_matrix`, `r_squared_from_others` and `principal_components`, the real datasets `load_california_housing`, `load_iris`, `load_breast_cancer` and `read_movie_reviews`, `split_dataset` |
 | `libs/serialization` | safetensors reader/writer |
 | `libs/onnx` | `ModelBuilder`: builds, checks and saves ONNX graphs (wraps protobuf) |
@@ -279,6 +280,12 @@ loss, classification instead of regression.
   embeddings.
 - ✅ **[Where it fails, XOR](docs/part-2-classification/2.8-xor.md):** output 1 when exactly one input is 1. No straight line separates these
   cases, so one neuron can't learn it. That motivates hidden layers.
+- ✅ **[Better ways down the hill: optimizers](docs/part-2-classification/2.9-optimizers.md):** plain gradient descent against
+  momentum, Nesterov, AdaGrad, RMSProp, Adam, L-BFGS and Newton's method, each with its best
+  learning rate, on a narrow valley, Rosenbrock's function, the tumors and the movie reviews.
+  What each one fixes (narrow valleys, badly scaled or rare features, curvature), how sensitive
+  each is to the learning rate, and when to choose which, with the matching sections of
+  Numerical Recipes.
 
 **4. Multi-layer perceptron (MLP)**\
 *Technology:* a `Layer` interface, `Sequential`, ReLU/tanh activations as separate layers,
@@ -300,7 +307,8 @@ softmax + cross-entropy for several classes, mini-batches.
   temperatures.
 
 **5. Training toolkit**\
-*Technology:* optimizers (momentum, RMSProp, Adam), learning-rate schedules, weight
+*Technology:* the optimizers of 2.9 on deep networks (learning-rate schedules and warmup, why
+Adam needs a decaying rate to settle, how they behave on MNIST), weight
 initialization (Xavier/He), batch normalization, dropout, weight decay, early stopping, dataset
 loaders.
 - **Handwritten digit recognition (MNIST):** given a 28×28-pixel grayscale image of a

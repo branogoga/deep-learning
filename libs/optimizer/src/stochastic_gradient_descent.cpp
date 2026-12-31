@@ -14,7 +14,7 @@ StochasticGradientDescent::StochasticGradientDescent(Scalar learning_rate)
 }
 
 void StochasticGradientDescent::step(
-    std::span<const neural_network::ParameterReference> parameters) const noexcept {
+    std::span<const neural_network::ParameterReference> parameters) noexcept {
     for (neural_network::Parameter& parameter : parameters) {
         const auto values = parameter.value.data();
         const auto gradients = std::as_const(parameter.gradient).data();

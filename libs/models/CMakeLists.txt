@@ -9,6 +9,7 @@ dl_add_library(models
         src/solver.cpp
         src/linear_regression.cpp
         src/logistic_regression.cpp
+        src/logistic_optimization.cpp
         src/classification_metrics.cpp
         src/sentiment.cpp
         src/spoken_word.cpp

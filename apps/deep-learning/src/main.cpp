@@ -13,6 +13,7 @@
 #include "commands/housing.hpp"
 #include "commands/iris.hpp"
 #include "commands/logistic.hpp"
+#include "commands/optimizers.hpp"
 #include "commands/polynomial.hpp"
 #include "commands/sentiment.hpp"
 #include "commands/separability.hpp"
@@ -42,6 +43,7 @@ int main(int argc, char** argv) {
     dl::cli::register_separability_commands(*train);
     dl::cli::register_polynomial_commands(*train);
     dl::cli::register_housing_commands(*train);
+    dl::cli::register_optimizers_command(app);
     dl::cli::register_correlations_command(app);
     dl::cli::register_benchmark_command(app);
     dl::cli::register_figures_command(app);

@@ -259,19 +259,26 @@ SparseMatrix transpose(const SparseMatrix& matrix) {
 }
 
 SparseMatrix select_rows(const SparseMatrix& matrix, std::span<const Index> indices) {
-    std::vector<SparseEntry> entries;
-    for (Index row = 0; row < indices.size(); ++row) {
-        if (indices[row] >= matrix.rows()) {
-            throw std::out_of_range(std::format("select_rows: row {} of a matrix with {} rows",
-                                                indices[row], matrix.rows()));
+    // Each row is copied as it is stored (its columns already rising), so the three arrays can
+    // be built directly, without sorting entries: this runs once per mini-batch.
+    std::vector<Index> row_offsets{0};
+    row_offsets.reserve(indices.size() + 1);
+    std::vector<Index> column_indices;
+    std::vector<Scalar> values;
+    for (const Index index : indices) {
+        if (index >= matrix.rows()) {
+            throw std::out_of_range(
+                std::format("select_rows: row {} of a matrix with {} rows", index, matrix.rows()));
         }
-        const auto columns = matrix.row_columns(indices[row]);
-        const auto values = matrix.row_values(indices[row]);
-        for (Index entry = 0; entry < columns.size(); ++entry) {
-            entries.push_back({.row = row, .column = columns[entry], .value = values[entry]});
-        }
+        const auto row_columns = matrix.row_columns(index);
+        const auto row_values = matrix.row_values(index);
+        column_indices.insert(column_indices.end(), row_columns.begin(), row_columns.end());
+        values.insert(values.end(), row_values.begin(), row_values.end());
+        row_offsets.push_back(values.size());
     }
-    return SparseMatrix::from_entries(indices.size(), matrix.columns(), std::move(entries));
+    return SparseMatrix::from_compressed_rows(indices.size(), matrix.columns(),
+                                              std::move(row_offsets), std::move(column_indices),
+                                              std::move(values));
 }
 
 Tensor select_rows(const Tensor& matrix, std::span<const Index> indices) {

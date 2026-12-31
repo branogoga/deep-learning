@@ -11,6 +11,7 @@ add_executable(deep-learning
     src/commands/spoken_word.cpp
     src/commands/eigenfaces.cpp
     src/commands/separability.cpp
+    src/commands/optimizers.cpp
     src/commands/iris.cpp
     src/commands/benchmark.cpp
     src/commands/breast_cancer.cpp
@@ -99,6 +100,22 @@ if(DL_BUILD_TESTS)
         COMMAND deep-learning train shapes --shape ring --features quadratic)
     set_tests_properties(cli.shapes_ring_quadratic PROPERTIES
         PASS_REGULAR_EXPRESSION "test accuracy 100\\.0%")
+
+    # Optimizers: on the narrow valley Nesterov needs the fewest steps of the first-order methods
+    # and Newton one; turning the valley costs AdaGrad its advantage (7 steps, then 186). On the
+    # standardized tumors every method gets close; L-BFGS and Newton in a handful of iterations.
+    add_test(NAME cli.optimizers_valley COMMAND deep-learning optimizers --problem valley)
+    set_tests_properties(cli.optimizers_valley PROPERTIES
+        PASS_REGULAR_EXPRESSION "Nesterov +0\\.0178 +92 .*AdaGrad +10 +7 .*Newton +- +1 ")
+    add_test(NAME cli.optimizers_tilted_valley
+        COMMAND deep-learning optimizers --problem tilted-valley)
+    set_tests_properties(cli.optimizers_tilted_valley PROPERTIES
+        PASS_REGULAR_EXPRESSION "AdaGrad +3\\.16 +186 ")
+    add_test(NAME cli.optimizers_tumors
+        COMMAND deep-learning optimizers --problem tumors --standardize --epochs 200
+                --rates-per-decade 2)
+    set_tests_properties(cli.optimizers_tumors PROPERTIES
+        PASS_REGULAR_EXPRESSION "Nesterov +3\\.16 +76 .*L-BFGS +- +13 \\(14 evaluations\\).*Newton +- +6 ")
 
     # Two Gaussian clusters: logistic regression comes within half a point of the best possible
     # classifier; 20 far outliers tilt least squares by 12 degrees and leave logistic regression

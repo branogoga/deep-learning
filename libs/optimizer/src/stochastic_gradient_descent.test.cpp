@@ -15,7 +15,7 @@ TEST(StochasticGradientDescent, StepMovesEveryElementAgainstItsGradient) {
     bias.gradient = Tensor({1}, {10.0F});
     const std::array<neural_network::ParameterReference, 2> parameters{weight, bias};
 
-    const StochasticGradientDescent stochastic_gradient_descent{0.1F};
+    StochasticGradientDescent stochastic_gradient_descent{0.1F};
     stochastic_gradient_descent.step(parameters);
 
     EXPECT_FLOAT_EQ(weight.value[0], 0.8F);  // 1   - 0.1 * 2

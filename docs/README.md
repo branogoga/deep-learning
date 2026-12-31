@@ -52,6 +52,10 @@ build instructions are in the [main README](../README.md).
 8. [Where one neuron fails: XOR](part-2-classification/2.8-xor.md): why no line separates
    XOR, made-up features (a product, squares) and a hidden layer of gates, a disc inside a ring
    and two half-moons, and why training a hidden layer needs backpropagation.
+9. [Optimizers: better ways down the hill](part-2-classification/2.9-optimizers.md): gradient
+   descent, momentum, Nesterov, AdaGrad, RMSProp, Adam, L-BFGS and Newton's method compared on a
+   narrow valley, Rosenbrock's function, the tumors and the movie reviews; the condition number,
+   the learning rate per weight, the map to Numerical Recipes and when to choose which.
 
 Later parts follow the [roadmap](../README.md#roadmap).
 
